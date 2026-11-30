@@ -1,0 +1,72 @@
+# Spotifree · Spotifast Replica
+
+Cross-platform CLI + installer replicating [Maxodus126/Spotifast](https://github.com/Maxodus126/Spotifast)
+— a command-line tool that customizes the official Spotify desktop client (a rebranded
+fork of Spicetify CLI, LGPL-2.1). Also includes a static website.
+
+## Layout
+
+```
+cli/          Go CLI replica (module github.com/spotifast/cli)
+  dist/       cross-compiled binaries (linux/darwin/windows × amd64/arm64)
+  Themes/     bundled default theme
+  Extensions/ bundled extensions
+  CustomApps/ bundled custom apps
+  jsHelper/   JS helper + built spicetifyWrapper.js bundle
+web/          static responsive website (landing/docs)
+packaging/    NSIS installer script (setup.nsi)
+setup.exe     Windows installer (built from packaging/setup.nsi)
+```
+
+## Install
+
+**Windows** — run `setup.exe` (installs to `%LOCALAPPDATA%\Spotifast`, adds to PATH).
+
+**macOS / Linux** — use a portable binary from `cli/dist/`:
+
+```bash
+chmod +x spotifast-$(uname -s | tr A-Z a-z)-$(uname -m)
+sudo mv spotifast-* /usr/local/bin/spotifast
+```
+
+## Build
+
+```bash
+# CLI (Windows)
+cd cli
+go build -ldflags "-X main.version=0.0.4" -o spotifast.exe .
+
+# Cross-compile all targets
+for os in linux darwin windows; do
+  for arch in amd64 arm64; do
+    GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build \
+      -ldflags "-X main.version=0.0.4" -o dist/spotifast-$os-$arch .
+  done
+done
+
+# jsHelper bundle
+npx --yes esbuild src/jsHelper/spicetifyWrapper/index.js --bundle \
+  --format=iife --target=chrome108 --minify \
+  --outfile=jsHelper/spicetifyWrapper.js
+
+# Windows installer (requires NSIS)
+"C:\Program Files (x86)\NSIS\makensis.exe" packaging/setup.nsi
+```
+
+## Fidelity notes
+
+Reproduced faithfully: full command surface (`backup apply refresh restore clear
+enable-devtools watch restart auto` + `config color path spotify-updates config-dir update`),
+config model (`config-xpui.ini`), color engine (18 base colors), cross-platform path
+auto-detection, backup→extract→preprocess→inject pipeline, themes/extensions/custom-apps,
+watch mode, self-update.
+
+Not reproduced 1:1 (upstream uses version-specific reverse-engineered byte patches): V8
+snapshot extraction, `css-map.json` minified-class rewriting, full `expose_apis` API-leak
+injection, `offline.bnk` / executable patches for devtools & update-blocking (this replica
+uses prefs/marker equivalents instead). See `cli/README.md`.
+
+## License
+
+LGPL-2.1. Spotifast is a rebranded fork of Spicetify CLI; copyright belongs to the original
+Spicetify contributors. Not affiliated with Spotify AB.

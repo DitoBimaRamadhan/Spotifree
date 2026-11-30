@@ -1,0 +1,11 @@
+# Go
+cli/spotifast.exe
+cli/*.test
+cli/dist/*.old
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# temp
+*.log
