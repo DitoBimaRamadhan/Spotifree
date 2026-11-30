@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/go-ini/ini"
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 // EditConfig changes one or more config values.
@@ -92,7 +92,7 @@ func searchField(field string) *ini.Key {
 
 func changeSuccess(key, value string) {
 	utils.PrintSuccess(`Config changed: ` + key + ` = ` + value)
-	utils.PrintInfo(`Run "spotifast apply" to apply new config`)
+	utils.PrintInfo(`Run "spotifree apply" to apply new config`)
 }
 
 func unchangeWarning(field, reason string) {

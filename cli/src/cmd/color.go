@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-ini/ini"
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 // loadThemeColors loads the active theme's color.ini and the resolved scheme
@@ -14,7 +14,7 @@ import (
 func loadThemeColors() (*ini.File, *ini.Section) {
 	themeName := settingSection.Key("current_theme").String()
 	if themeName == "" {
-		utils.PrintError("No current theme set. Use: spotifast config current_theme <theme>")
+		utils.PrintError("No current theme set. Use: spotifree config current_theme <theme>")
 		os.Exit(1)
 	}
 	colorPath := filepath.Join(getThemeFolder(themeName), "color.ini")
@@ -57,7 +57,7 @@ func DisplayColors() {
 // EditColor sets one or more colors in the active theme scheme.
 func EditColor(args []string) {
 	if len(args)%2 != 0 {
-		utils.PrintError("Invalid number of arguments. Usage: spotifast color <field> <value> [<field> <value> ...]")
+		utils.PrintError("Invalid number of arguments. Usage: spotifree color <field> <value> [<field> <value> ...]")
 		os.Exit(1)
 	}
 
@@ -84,7 +84,7 @@ func EditColor(args []string) {
 		if err := ccfg.SaveTo(colorPath); err != nil {
 			utils.PrintWarning("Failed to save color file: " + err.Error())
 		} else {
-			utils.PrintInfo(`Run "spotifast apply" to apply new colors`)
+			utils.PrintInfo(`Run "spotifree apply" to apply new colors`)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 func currentThemeFolder() string {
@@ -82,7 +82,7 @@ func AllPaths() string {
 		"Extensions folder:      " + ExtensionAllPath(),
 		"Custom apps folder:     " + AppAllPath(),
 		"Backup folder:          " + backupFolder,
-		"Spotifast folder:       " + GetSpotifastFolder(),
+		"Spotifree folder:       " + GetSpotifreeFolder(),
 	})
 }
 

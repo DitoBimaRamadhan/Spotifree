@@ -12,7 +12,7 @@ func MigrateConfigFolder() {
 	if runtime.GOOS == "windows" {
 		source := filepath.Join(os.Getenv("USERPROFILE"), ".spicetify")
 		if _, err := os.Stat(source); err == nil {
-			destination := GetSpotifastFolder()
+			destination := GetSpotifreeFolder()
 			Copy(source, destination, true, nil)
 			os.RemoveAll(source)
 		}
@@ -21,8 +21,8 @@ func MigrateConfigFolder() {
 
 // MigrateFolders moves legacy Backup/Extracted folders into the state folder.
 func MigrateFolders() {
-	backupPath := filepath.Join(GetSpotifastFolder(), "Backup")
-	extractedPath := filepath.Join(GetSpotifastFolder(), "Extracted")
+	backupPath := filepath.Join(GetSpotifreeFolder(), "Backup")
+	extractedPath := filepath.Join(GetSpotifreeFolder(), "Extracted")
 
 	if _, err := os.Stat(backupPath); err == nil {
 		Copy(backupPath, GetStateFolder("Backup"), true, nil)
@@ -44,23 +44,23 @@ func ReplaceEnvVarsInString(input string) string {
 	return strings.NewReplacer(replacements...).Replace(input)
 }
 
-// GetSpotifastFolder returns the per-user config folder.
-func GetSpotifastFolder() string {
-	if result, ok := os.LookupEnv("SPOTIFAST_CONFIG"); ok && len(result) > 0 {
+// GetSpotifreeFolder returns the per-user config folder.
+func GetSpotifreeFolder() string {
+	if result, ok := os.LookupEnv("SPOTIFREE_CONFIG"); ok && len(result) > 0 {
 		CheckExistAndCreate(result)
 		return result
 	}
 	var result string
 	switch runtime.GOOS {
 	case "windows":
-		result = filepath.Join(os.Getenv("APPDATA"), "spotifast")
+		result = filepath.Join(os.Getenv("APPDATA"), "spotifree")
 	case "linux", "darwin":
 		parent, ok := os.LookupEnv("XDG_CONFIG_HOME")
 		if !ok || len(parent) == 0 {
 			parent = filepath.Join(os.Getenv("HOME"), ".config")
 		}
 		CheckExistAndCreate(parent)
-		result = filepath.Join(parent, "spotifast")
+		result = filepath.Join(parent, "spotifree")
 	}
 	CheckExistAndCreate(result)
 	return result
@@ -68,7 +68,7 @@ func GetSpotifastFolder() string {
 
 // GetStateFolder returns a named subfolder inside the state directory.
 func GetStateFolder(name string) string {
-	if result, ok := os.LookupEnv("SPOTIFAST_STATE"); ok && len(result) > 0 {
+	if result, ok := os.LookupEnv("SPOTIFREE_STATE"); ok && len(result) > 0 {
 		return GetSubFolder(result, name)
 	}
 	var parent string
@@ -82,7 +82,7 @@ func GetStateFolder(name string) string {
 			parent = filepath.Join(os.Getenv("HOME"), ".local", "state")
 		}
 	}
-	return GetSubFolder(filepath.Join(parent, "spotifast"), name)
+	return GetSubFolder(filepath.Join(parent, "spotifree"), name)
 }
 
 // GetSubFolder creates and returns "<folder>/<name>".
@@ -93,10 +93,10 @@ func GetSubFolder(folder, name string) string {
 }
 
 // UserAppsFolder is the per-user custom apps directory.
-var UserAppsFolder = GetSubFolder(GetSpotifastFolder(), "CustomApps")
+var UserAppsFolder = GetSubFolder(GetSpotifreeFolder(), "CustomApps")
 
 // UserExtensionsFolder is the per-user extensions directory.
-var UserExtensionsFolder = GetSubFolder(GetSpotifastFolder(), "Extensions")
+var UserExtensionsFolder = GetSubFolder(GetSpotifreeFolder(), "Extensions")
 
 // GetCustomAppPath resolves a custom app folder from user dir or bundled dir.
 func GetCustomAppPath(name string) (string, error) {

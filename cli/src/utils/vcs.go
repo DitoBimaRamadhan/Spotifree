@@ -11,7 +11,7 @@ import (
 // FetchLatestTag returns the latest release tag from the GitHub API.
 func FetchLatestTag() (string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get("https://api.github.com/repos/Maxodus126/Spotifast/releases/latest")
+	resp, err := client.Get("https://api.github.com/repos/DitoBimaRamadhan/Spotifree/releases/latest")
 	if err != nil {
 		return "", err
 	}

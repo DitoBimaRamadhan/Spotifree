@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 func spotifyExecutable() string {

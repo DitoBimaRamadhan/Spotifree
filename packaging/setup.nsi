@@ -1,16 +1,16 @@
-; Spotifast CLI installer (Windows) — NSIS
+; Spotifree CLI installer (Windows) — NSIS
 Unicode true
 !include "MUI2.nsh"
 !include "WinMessages.nsh"
 
-!define APPNAME "Spotifast"
-!define COMPANY "Spotifast"
+!define APPNAME "Spotifree"
+!define COMPANY "Spotifree"
 !define VERSION "0.0.4"
-!define INSTKEY "Software\Spotifast"
+!define INSTKEY "Software\Spotifree"
 
 Name "${APPNAME} ${VERSION}"
 OutFile "..\setup.exe"
-InstallDir "$LOCALAPPDATA\Spotifast"
+InstallDir "$LOCALAPPDATA\Spotifree"
 RequestExecutionLevel user
 
 !define MUI_ABORTWARNING
@@ -19,9 +19,9 @@ RequestExecutionLevel user
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\spotifast.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\spotifree.exe"
 !define MUI_FINISHPAGE_RUN_PARAMETERS "-h"
-!define MUI_FINISHPAGE_RUN_TEXT "Jalankan spotifast -h (uji)"
+!define MUI_FINISHPAGE_RUN_TEXT "Jalankan spotifree -h (uji)"
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -31,7 +31,7 @@ RequestExecutionLevel user
 Section "Install" SecMain
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File /oname=spotifast.exe "..\cli\dist\spotifast-windows-amd64"
+  File /oname=spotifree.exe "..\cli\dist\spotifree-windows-amd64"
   File "..\LICENSE"
   File "..\README.md"
 
@@ -47,13 +47,13 @@ Section "Install" SecMain
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "${INSTKEY}" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifast" \
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifree" \
     "DisplayName" "${APPNAME} ${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifast" \
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifree" \
     "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifast" \
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifree" \
     "NoModify" 1
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifast" \
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifree" \
     "NoRepair" 1
 
   Push "$INSTDIR"
@@ -67,7 +67,7 @@ Section "Uninstall"
   Delete "$INSTDIR\uninstall.exe"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${INSTKEY}"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifast"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotifree"
 SectionEnd
 
 ; --- PATH helpers -----------------------------------------------

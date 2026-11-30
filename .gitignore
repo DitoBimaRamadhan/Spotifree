@@ -1,5 +1,5 @@
 # Go
-cli/spotifast.exe
+cli/spotifree.exe
 cli/*.test
 cli/dist/*.old
 

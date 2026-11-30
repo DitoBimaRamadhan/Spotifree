@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 // BlockSpotifyUpdates toggles Spotify auto-update blocking. This replica

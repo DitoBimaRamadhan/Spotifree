@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spotifast/cli/src/utils"
-	spotifystatus "github.com/spotifast/cli/src/status/spotify"
+	"github.com/spotifree/cli/src/utils"
+	spotifystatus "github.com/spotifree/cli/src/status/spotify"
 )
 
 // Backup copies the stock Spotify app files into the backup folder, extracts
@@ -138,7 +138,7 @@ func CheckStates() {
 func checkState() {
 	stat := spotifystatus.Get(appPath)
 	if !stat.IsBackupable() {
-		utils.PrintError("No backup found. Run \"spotifast backup\" first.")
+		utils.PrintError("No backup found. Run \"spotifree backup\" first.")
 		os.Exit(1)
 	}
 }

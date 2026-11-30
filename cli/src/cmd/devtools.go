@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 // setPref ensures a key=value pair exists in Spotify's prefs file.

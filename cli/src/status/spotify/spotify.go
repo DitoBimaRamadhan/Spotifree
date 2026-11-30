@@ -3,11 +3,11 @@ package spotify
 import (
 	"os"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 // Status holds the current state of the Spotify install relative to a
-// Spotifast backup/apply.
+// Spotifree backup/apply.
 type Status struct {
 	backupable bool
 	applied    bool
@@ -34,5 +34,5 @@ func Get(appsPath string) Status {
 // IsBackupable reports whether a safe backup exists.
 func (s Status) IsBackupable() bool { return s.backupable }
 
-// IsApplied reports whether the client currently has Spotifast injection.
+// IsApplied reports whether the client currently has Spotifree injection.
 func (s Status) IsApplied() bool { return s.applied }

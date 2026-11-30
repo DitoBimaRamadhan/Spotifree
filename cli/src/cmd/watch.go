@@ -3,7 +3,7 @@ package cmd
 import (
 	"time"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 func watchLoop(paths []string, liveUpdate bool, onChange func()) {

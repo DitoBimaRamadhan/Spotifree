@@ -6,15 +6,15 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spotifast/cli/src/utils"
-	spotifystatus "github.com/spotifast/cli/src/status/spotify"
+	"github.com/spotifree/cli/src/utils"
+	spotifystatus "github.com/spotifree/cli/src/status/spotify"
 )
 
 // Apply injects the extracted, themed assets plus the current theme into the
 // Spotify apps directory.
 func Apply(version string) {
 	if w := backupSection.Key("with").String(); w != "" && w != "Dev" && version != "Dev" && w != version {
-		utils.PrintWarning("Preprocessed Spotify data is outdated. Run: spotifast restore backup apply")
+		utils.PrintWarning("Preprocessed Spotify data is outdated. Run: spotifree restore backup apply")
 		os.Exit(1)
 	}
 

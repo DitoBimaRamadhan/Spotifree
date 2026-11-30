@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 type releaseAsset struct {
@@ -27,7 +27,7 @@ type releaseInfo struct {
 
 func fetchLatestRelease() (*releaseInfo, error) {
 	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Get("https://api.github.com/repos/Maxodus126/Spotifast/releases/latest")
+	resp, err := client.Get("https://api.github.com/repos/DitoBimaRamadhan/Spotifree/releases/latest")
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func Update(version string) bool {
 		return false
 	}
 
-	tmp, err := os.CreateTemp("", "spotifast-*.zip")
+	tmp, err := os.CreateTemp("", "spotifree-*.zip")
 	if err != nil {
 		utils.PrintError("Cannot create temp file")
 		return false

@@ -9,11 +9,11 @@ import (
 	"strings"
 
 	"github.com/go-ini/ini"
-	"github.com/spotifast/cli/src/utils"
+	"github.com/spotifree/cli/src/utils"
 )
 
 var (
-	spicetifyFolder         = utils.GetSpotifastFolder()
+	spicetifyFolder         = utils.GetSpotifreeFolder()
 	rawFolder, themedFolder = getExtractFolder()
 	backupFolder            = utils.GetStateFolder("Backup")
 	userThemesFolder        = utils.GetSubFolder(spicetifyFolder, "Themes")
@@ -180,8 +180,8 @@ func GetConfigPath() string {
 // GetSpotifyPath returns the Spotify client directory.
 func GetSpotifyPath() string { return spotifyPath }
 
-// GetSpotifastFolder exposes the user folder to other packages.
-func GetSpotifastFolder() string { return spicetifyFolder }
+// GetSpotifreeFolder exposes the user folder to other packages.
+func GetSpotifreeFolder() string { return spicetifyFolder }
 
 func getExtractFolder() (string, string) {
 	dir := utils.GetStateFolder("Extracted")
@@ -243,6 +243,6 @@ func CheckUpdate(version string) {
 	}
 	if latestTag != version {
 		utils.PrintInfo("New version available: v" + latestTag + " (currently on: v" + version + ")")
-		utils.PrintInfo(`Run "spotifast update" or use a package manager to update spotifast`)
+		utils.PrintInfo(`Run "spotifree update" or use a package manager to update spotifree`)
 	}
 }

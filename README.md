@@ -1,13 +1,13 @@
-# Spotifree · Spotifast Replica
+# Spotifree · Spotifree Replica
 
-Cross-platform CLI + installer replicating [Maxodus126/Spotifast](https://github.com/Maxodus126/Spotifast)
+Cross-platform CLI + installer replicating [DitoBimaRamadhan/Spotifree](https://github.com/DitoBimaRamadhan/Spotifree)
 — a command-line tool that customizes the official Spotify desktop client (a rebranded
 fork of Spicetify CLI, LGPL-2.1). Also includes a static website.
 
 ## Layout
 
 ```
-cli/          Go CLI replica (module github.com/spotifast/cli)
+cli/          Go CLI replica (module github.com/spotifree/cli)
   dist/       cross-compiled binaries (linux/darwin/windows × amd64/arm64)
   Themes/     bundled default theme
   Extensions/ bundled extensions
@@ -20,13 +20,13 @@ setup.exe     Windows installer (built from packaging/setup.nsi)
 
 ## Install
 
-**Windows** — run `setup.exe` (installs to `%LOCALAPPDATA%\Spotifast`, adds to PATH).
+**Windows** — run `setup.exe` (installs to `%LOCALAPPDATA%\Spotifree`, adds to PATH).
 
 **macOS / Linux** — use a portable binary from `cli/dist/`:
 
 ```bash
-chmod +x spotifast-$(uname -s | tr A-Z a-z)-$(uname -m)
-sudo mv spotifast-* /usr/local/bin/spotifast
+chmod +x spotifree-$(uname -s | tr A-Z a-z)-$(uname -m)
+sudo mv spotifree-* /usr/local/bin/spotifree
 ```
 
 ## Build
@@ -34,13 +34,13 @@ sudo mv spotifast-* /usr/local/bin/spotifast
 ```bash
 # CLI (Windows)
 cd cli
-go build -ldflags "-X main.version=0.0.4" -o spotifast.exe .
+go build -ldflags "-X main.version=0.0.4" -o spotifree.exe .
 
 # Cross-compile all targets
 for os in linux darwin windows; do
   for arch in amd64 arm64; do
     GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build \
-      -ldflags "-X main.version=0.0.4" -o dist/spotifast-$os-$arch .
+      -ldflags "-X main.version=0.0.4" -o dist/spotifree-$os-$arch .
   done
 done
 
@@ -68,5 +68,5 @@ uses prefs/marker equivalents instead). See `cli/README.md`.
 
 ## License
 
-LGPL-2.1. Spotifast is a rebranded fork of Spicetify CLI; copyright belongs to the original
+LGPL-2.1. Spotifree is a rebranded fork of Spicetify CLI; copyright belongs to the original
 Spicetify contributors. Not affiliated with Spotify AB.

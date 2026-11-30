@@ -12,10 +12,10 @@ import (
 	"sync"
 
 	colorable "github.com/mattn/go-colorable"
-	"github.com/spotifast/cli/src/cmd"
-	spotifystatus "github.com/spotifast/cli/src/status/spotify"
-	"github.com/spotifast/cli/src/utils"
-	"github.com/spotifast/cli/src/utils/isAdmin"
+	"github.com/spotifree/cli/src/cmd"
+	spotifystatus "github.com/spotifree/cli/src/status/spotify"
+	"github.com/spotifree/cli/src/utils"
+	"github.com/spotifree/cli/src/utils/isAdmin"
 )
 
 var version string
@@ -102,7 +102,7 @@ func init() {
 	}
 
 	if isAdmin.Check(bypassAdminCheck) {
-		utils.PrintError("Spotifast should NOT be run with administrator or root privileges.")
+		utils.PrintError("Spotifree should NOT be run with administrator or root privileges.")
 		utils.PrintError("Doing so can cause Spotify to show a black/blank window after applying!")
 		utils.PrintError("Use the '--bypass-admin' flag if you understand the risks.")
 		os.Exit(1)
@@ -190,7 +190,7 @@ func main() {
 				} else if commands[0] == "all" {
 					return cmd.AllPaths(), nil
 				} else if commands[0] == "userdata" {
-					return cmd.GetSpotifastFolder(), nil
+					return cmd.GetSpotifreeFolder(), nil
 				}
 				return "", errors.New("invalid option\navailable options: all, userdata")
 			}
@@ -226,13 +226,13 @@ func main() {
 
 	cmd.InitPaths()
 
-	utils.PrintBold("spotifast v" + version)
+	utils.PrintBold("spotifree v" + version)
 	if slices.Contains(commands, "upgrade") || slices.Contains(commands, "update") {
 		if cmd.Update(version) {
 			spotifyPath := filepath.Join(cmd.GetSpotifyPath(), "Apps")
 			ex, err := os.Executable()
 			if err != nil {
-				ex = "spotifast"
+				ex = "spotifree"
 			}
 			_ = spotifyPath
 			cmds := []string{"backup", "apply"}
@@ -245,7 +245,7 @@ func main() {
 		}
 		spotStat := spotifystatus.Get(filepath.Join(cmd.GetSpotifyPath(), "Apps"))
 		if spotStat.IsBackupable() {
-			utils.PrintNote("spotifast is up-to-date! If you ran this because spotifast disappeared after Spotify updated, we'll attempt to fix it for you right now.")
+			utils.PrintNote("spotifree is up-to-date! If you ran this because spotifree disappeared after Spotify updated, we'll attempt to fix it for you right now.")
 			cmd.Backup(version, true)
 			cmd.CheckStates()
 			cmd.InitSetting()
@@ -294,7 +294,7 @@ func main() {
 			shouldRestart = true
 		default:
 			utils.Fatal(errors.New(`Command "` + v + `" not found.
-Run "spotifast -h" for a list of valid commands.`))
+Run "spotifree -h" for a list of valid commands.`))
 		}
 	}
 
@@ -304,10 +304,10 @@ Run "spotifast -h" for a list of valid commands.`))
 }
 
 func help() {
-	utils.PrintBold("spotifast v" + version)
+	utils.PrintBold("spotifree v" + version)
 	log.Println(utils.Bold("USAGE") + "\n" +
-		"spotifast [-q] [-e] [-a] \x1B[4mcommand\033[0m...\n" +
-		"spotifast {-c | --config} | {-v | --version} | {-h | --help}\n\n" +
+		"spotifree [-q] [-e] [-a] \x1B[4mcommand\033[0m...\n" +
+		"spotifree {-c | --config} | {-v | --version} | {-h | --help}\n\n" +
 		utils.Bold("DESCRIPTION") + "\n" +
 		"Customize Spotify client UI and functionality\n\n" +
 		utils.Bold("CHAINABLE COMMANDS") + `
@@ -337,15 +337,15 @@ spotify-updates     Block Spotify updates by patching spotify executable.
 path                Print path of Spotify's executable, userdata, and more.
 
 config              Print all config fields and values, or change one or more.
-                    Example: spotifast config current_theme SpicetifyDefault
+                    Example: spotifree config current_theme SpicetifyDefault
                     Extensions/custom_apps accept appending; postfix "-" to remove.
 
 color               Print all color fields and values, or change one or more.
-                    Example: spotifast color main ff0000
+                    Example: spotifree color main ff0000
 
 config-dir          Show config directory in file viewer.
 
-upgrade|update      Update spotifast to the latest version if an update is available.
+upgrade|update      Update spotifree to the latest version if an update is available.
 
 ` + utils.Bold("FLAGS") + `
 -q, --quiet         Quiet mode (no output).
@@ -360,7 +360,7 @@ upgrade|update      Update spotifast to the latest version if an update is avail
 -h, --help          Print this help text and quit.
 -v, --version       Print version number and quit.
 
-For config information, run "spotifast -h config".`)
+For config information, run "spotifree -h config".`)
 }
 
 func helpConfig() {
@@ -395,8 +395,8 @@ spotify_launch_flags <string>
 always_enable_devtools <0 | 1>
     Whether Chrome DevTools is enabled when launching/restarting Spotify.
 
-check_spotifast_update <0 | 1>
-    Whether to always check for updates when running Spotifast.
+check_spotifree_update <0 | 1>
+    Whether to always check for updates when running Spotifree.
 
 ` + utils.Bold("[Preprocesses]") + `
 disable_sentry <0 | 1>

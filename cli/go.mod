@@ -1,4 +1,4 @@
-module github.com/spotifast/cli
+module github.com/spotifree/cli
 
 go 1.26.0
 
