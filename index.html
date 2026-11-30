@@ -42,8 +42,11 @@
           perpanjang dengan extensions, dan pasang custom apps — semuanya dari terminal.
         </p>
         <div class="hero-actions">
-          <button type="button" class="btn btn-primary" data-scroll="#install">Mulai</button>
-          <a class="btn btn-ghost" href="https://github.com/Maxodus126/Spotifast" rel="noopener">
+          <a class="btn btn-primary" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/setup.exe">
+            Download untuk Windows
+          </a>
+          <a class="btn btn-ghost" href="#install">Versi lain</a>
+          <a class="btn btn-ghost" href="https://github.com/DitoBimaRamadhan/Spotifree" rel="noopener">
             GitHub ↗
           </a>
         </div>
@@ -111,16 +114,34 @@ $ spotifast apply
           <button class="tab" role="tab" aria-selected="false" data-tab="nix">Linux</button>
         </div>
         <div class="panel is-active" data-panel="win">
-          <h3>PowerShell</h3>
-          <div class="cmdcopy"><code>iwr -useb https://raw.githubusercontent.com/Maxodus126/Spotifast/main/install.ps1 | iex</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
+          <h3>Windows</h3>
+          <p class="sub">Unduh installer, lalu jalankan:</p>
+          <p>
+            <a class="btn btn-primary" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/setup.exe">Download setup.exe</a>
+          </p>
+          <p class="sub">Setelah terpasang, mulai dengan:</p>
+          <div class="cmdcopy"><code>spotifast backup</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
+          <div class="cmdcopy"><code>spotifast apply</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
         </div>
         <div class="panel" data-panel="mac">
-          <h3>Terminal</h3>
-          <div class="cmdcopy"><code>curl -fsSL https://raw.githubusercontent.com/Maxodus126/Spotifast/main/install.sh | sh</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
+          <h3>macOS</h3>
+          <p class="sub">Unduh binary portabel:</p>
+          <p>
+            <a class="btn btn-primary" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/spotifast-darwin-arm64">Apple Silicon (arm64)</a>
+            <a class="btn btn-ghost" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/spotifast-darwin-amd64">Intel (amd64)</a>
+          </p>
+          <p class="sub">Lalu pasang:</p>
+          <div class="cmdcopy"><code>chmod +x spotifast-darwin-arm64 && sudo mv spotifast-darwin-arm64 /usr/local/bin/spotifast</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
         </div>
         <div class="panel" data-panel="nix">
-          <h3>Terminal</h3>
-          <div class="cmdcopy"><code>curl -fsSL https://raw.githubusercontent.com/Maxodus126/Spotifast/main/install.sh | sh</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
+          <h3>Linux</h3>
+          <p class="sub">Unduh binary portabel:</p>
+          <p>
+            <a class="btn btn-primary" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/spotifast-linux-amd64">amd64</a>
+            <a class="btn btn-ghost" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest/download/spotifast-linux-arm64">arm64</a>
+          </p>
+          <p class="sub">Lalu pasang:</p>
+          <div class="cmdcopy"><code>chmod +x spotifast-linux-amd64 && sudo mv spotifast-linux-amd64 /usr/local/bin/spotifast</code><button class="copybtn" type="button" aria-label="Salin">Salin</button></div>
         </div>
         <div class="quickstart">
           <h3>Mulai cepat</h3>

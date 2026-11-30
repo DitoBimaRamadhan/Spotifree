@@ -185,3 +185,6 @@ code {
   .hero h1 { font-size: 2rem; }
   .lede { font-size: 1rem; }
 }
+
+.panel .btn + .btn { margin-left: 8px; }
+.panel p { margin: 8px 0; }

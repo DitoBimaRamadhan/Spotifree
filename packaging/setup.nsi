@@ -43,8 +43,6 @@ Section "Install" SecMain
   File /r /x .git "..\cli\CustomApps\*"
   SetOutPath "$INSTDIR\jsHelper"
   File "..\cli\jsHelper\spicetifyWrapper.js"
-  SetOutPath "$INSTDIR\web"
-  File /r /x .git "..\web\*"
 
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
