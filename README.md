@@ -1,4 +1,4 @@
-# Spotifree · Spotifree Replica
+# Spotifree — Customize Spotify from the command line
 
 Cross-platform CLI + installer replicating [DitoBimaRamadhan/Spotifree](https://github.com/DitoBimaRamadhan/Spotifree)
 — a command-line tool that customizes the official Spotify desktop client (a rebranded
@@ -29,18 +29,29 @@ chmod +x spotifree-$(uname -s | tr A-Z a-z)-$(uname -m)
 sudo mv spotifree-* /usr/local/bin/spotifree
 ```
 
+## Releases
+
+All installers and portable builds are published as GitHub release assets:
+
+<https://github.com/DitoBimaRamadhan/Spotifree/releases/latest>
+
+- `setup.exe` — Windows installer (NSIS)
+- `spotifree-linux-{amd64,arm64}` — portable Linux builds
+- `spotifree-darwin-{amd64,arm64}` — portable macOS builds
+- `spotifree-windows-{amd64,arm64}` — portable Windows builds
+
 ## Build
 
 ```bash
 # CLI (Windows)
 cd cli
-go build -ldflags "-X main.version=0.0.4" -o spotifree.exe .
+go build -ldflags "-X main.version=0.0.5" -o spotifree.exe .
 
 # Cross-compile all targets
 for os in linux darwin windows; do
   for arch in amd64 arm64; do
     GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build \
-      -ldflags "-X main.version=0.0.4" -o dist/spotifree-$os-$arch .
+      -ldflags "-X main.version=0.0.5" -o dist/spotifree-$os-$arch .
   done
 done
 
