@@ -15,12 +15,12 @@ cli/          Go CLI replica (module github.com/spotifree/cli)
   jsHelper/   JS helper + built spicetifyWrapper.js bundle
 web/          static responsive website (landing/docs)
 packaging/    NSIS installer script (setup.nsi)
-Spotifree Setup.exe     Windows installer (built from packaging/setup.nsi)
+Spotifree.Setup.exe     Windows installer (built from packaging/setup.nsi)
 ```
 
 ## Install
 
-**Windows** — run `Spotifree Setup.exe` (installs to `%LOCALAPPDATA%\Spotifree`, adds to PATH).
+**Windows** — run `Spotifree.Setup.exe` (installs to `%LOCALAPPDATA%\Spotifree`, adds to PATH).
 
 **macOS / Linux** — use a portable binary from `cli/dist/`:
 
@@ -35,7 +35,7 @@ All installers and portable builds are published as GitHub release assets:
 
 <https://github.com/DitoBimaRamadhan/Spotifree/releases/latest>
 
-- `Spotifree Setup.exe` — Windows installer (NSIS)
+- `Spotifree.Setup.exe` — Windows installer (NSIS)
 - `spotifree-linux-{amd64,arm64}` — portable Linux builds
 - `spotifree-darwin-{amd64,arm64}` — portable macOS builds
 - `spotifree-windows-{amd64,arm64}` — portable Windows builds
