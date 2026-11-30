@@ -9,7 +9,7 @@ Unicode true
 !define INSTKEY "Software\Spotifree"
 
 Name "${APPNAME} ${VERSION}"
-OutFile "..\setup.exe"
+OutFile "..\Spotifree Setup.exe"
 InstallDir "$LOCALAPPDATA\Spotifree"
 RequestExecutionLevel user
 
