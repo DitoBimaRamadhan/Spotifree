@@ -58,7 +58,7 @@ type Color interface {
 func ParseColor(raw string) Color {
 	var red, green, blue int64
 
-	if strings.HasPrefix(raw, "${") {
+	if strings.HasPrefix(raw, "${") && len(raw) > 2 {
 		raw = raw[2 : len(raw)-1]
 		if strings.HasPrefix(raw, "xrdb:") {
 			raw = fromXResources(raw)
@@ -128,7 +128,7 @@ func getXRDB() error {
 
 func fromXResources(input string) string {
 	queries := strings.Split(input, ":")
-	if len(queries[1]) == 0 {
+	if len(queries) < 2 || len(queries[1]) == 0 {
 		PrintError(`"` + input + `": Wrong XResources lookup syntax`)
 		os.Exit(0)
 	}

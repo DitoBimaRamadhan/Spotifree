@@ -13,8 +13,11 @@ func MigrateConfigFolder() {
 		source := filepath.Join(os.Getenv("USERPROFILE"), ".spicetify")
 		if _, err := os.Stat(source); err == nil {
 			destination := GetSpotifreeFolder()
-			Copy(source, destination, true, nil)
-			os.RemoveAll(source)
+			if err := Copy(source, destination, true, nil); err == nil {
+				os.RemoveAll(source)
+			} else {
+				PrintWarning("MigrateConfigFolder: copy gagal, sumber dipertahankan: " + err.Error())
+			}
 		}
 	}
 }
@@ -25,12 +28,18 @@ func MigrateFolders() {
 	extractedPath := filepath.Join(GetSpotifreeFolder(), "Extracted")
 
 	if _, err := os.Stat(backupPath); err == nil {
-		Copy(backupPath, GetStateFolder("Backup"), true, nil)
-		os.RemoveAll(backupPath)
+		if err := Copy(backupPath, GetStateFolder("Backup"), true, nil); err == nil {
+			os.RemoveAll(backupPath)
+		} else {
+			PrintWarning("MigrateFolders: copy Backup gagal, sumber dipertahankan: " + err.Error())
+		}
 	}
 	if _, err := os.Stat(extractedPath); err == nil {
-		Copy(extractedPath, GetStateFolder("Extracted"), true, nil)
-		os.RemoveAll(extractedPath)
+		if err := Copy(extractedPath, GetStateFolder("Extracted"), true, nil); err == nil {
+			os.RemoveAll(extractedPath)
+		} else {
+			PrintWarning("MigrateFolders: copy Extracted gagal, sumber dipertahankan: " + err.Error())
+		}
 	}
 }
 

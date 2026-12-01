@@ -79,7 +79,9 @@ func CheckExistAndCreate(path string) {
 // CheckExistAndDelete deletes path (file or dir) if it exists.
 func CheckExistAndDelete(path string) {
 	if _, err := os.Stat(path); err == nil {
-		_ = os.RemoveAll(path)
+		if err := os.RemoveAll(path); err != nil {
+			PrintWarning("Gagal menghapus: " + path)
+		}
 	}
 }
 
