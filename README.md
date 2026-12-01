@@ -16,6 +16,7 @@ cli/          Go CLI replica (module github.com/spotifree/cli)
 web/          static responsive website (landing/docs)
 packaging/    NSIS installer script (setup.nsi)
 Spotifree.setup.exe     Windows installer (built from packaging/setup.nsi)
+desktop-app/  Electron desktop music-streaming app (iTunes/Jamendo previews, offline)
 ```
 
 ## Install
@@ -63,6 +64,12 @@ npx --yes esbuild src/jsHelper/spicetifyWrapper/index.js --bundle \
 # Windows installer (requires NSIS)
 "C:\Program Files (x86)\NSIS\makensis.exe" packaging/setup.nsi
 ```
+
+## Desktop app (`desktop-app/`)
+
+Aplikasi streaming musik desktop (Electron) bergaya modern: preview 30 detik dari iTunes
+Search API, lagu full-length Jamendo, fallback offline (generator WebAudio), dan putar file
+lokal. Lihat [`desktop-app/README.md`](desktop-app/README.md) untuk detail & build installer.
 
 ## Fidelity notes
 
