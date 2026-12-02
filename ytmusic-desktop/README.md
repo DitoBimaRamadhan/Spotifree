@@ -40,7 +40,7 @@ npm start            # dev — jalankan dari source (ui/ live)
 ## Build installer Windows
 
 ```bash
-npm run dist        # electron-builder → dist/Spotifree Setup 1.1.0.exe
+npm run dist        # electron-builder → dist/Spotifree Setup 1.2.0.exe
 ```
 
 Install hasil build untuk memakai versi terbaru UI — exe ter-install membaca snapshot build,
