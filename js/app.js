@@ -157,7 +157,19 @@ async function homeView() {
   if (!releases.length) releases = cacheTracks(shuffle(localTracks("")));
 
   return `
-    <div class="page-head"><h1>Selamat datang</h1></div>
+    <div class="page-head">
+      <h1>Selamat datang</h1>
+      <a class="dl-banner" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest" target="_blank" rel="noopener">
+        <span class="dl-banner-ic">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 3v9m0 0l-4-4m4 4l4-4M6 15v3h12v-3"/></svg>
+        </span>
+        <span class="dl-banner-body">
+          <strong>Spotifree untuk Windows</strong>
+          <small>Unduh aplikasi desktop — YouTube Music, UI liquid glass</small>
+        </span>
+        <span class="dl-banner-btn">Unduh</span>
+      </a>
+    </div>
     ${section("Baru Dilihat", `<div class="grid wide">${recentTracks.slice(0, 6).map(t => {
       return `<a class="card" href="#/track/${t.id}">
         <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>

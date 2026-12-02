@@ -98,7 +98,35 @@ button { font-family: inherit; cursor: pointer; }
 .nav-item:hover { color: var(--text); background: var(--surface2); }
 .nav-item.active { color: var(--text); background: var(--surface3); }
 .nav-item .ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
-.rail-foot { margin-top: auto; }
+.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
+.rail-foot .nav-item { text-decoration: none; }
+.dl-link { color: var(--accent); }
+.dl-link:hover { background: var(--surface2); }
+
+.dl-banner {
+  display: flex; align-items: center; gap: 14px;
+  margin-top: 18px; padding: 14px 16px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface2));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: var(--r-md);
+  text-decoration: none; color: var(--text);
+  transition: border-color .15s, transform .15s;
+}
+.dl-banner:hover { border-color: var(--accent); transform: translateY(-1px); }
+.dl-banner-ic {
+  width: 44px; height: 44px; flex: none; border-radius: 50%;
+  background: var(--accent); color: var(--bg);
+  display: grid; place-items: center;
+}
+.dl-banner-ic .ic { width: 22px; height: 22px; fill: currentColor; }
+.dl-banner-body { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.dl-banner-body strong { font-family: var(--t-sy); font-size: 15px; }
+.dl-banner-body small { color: var(--dim); font-size: 13px; }
+.dl-banner-btn {
+  flex: none; padding: 9px 18px; border-radius: 999px;
+  background: var(--accent); color: var(--bg);
+  font-weight: 700; font-size: 13.5px;
+}
 
 /* ============ Content ============ */
 .content {
