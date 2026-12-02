@@ -6,7 +6,7 @@ const t0 = Date.now();
 const yt = await Innertube.create({});
 console.log('play session ok in', Date.now() - t0, 'ms');
 
-const id = process.argv[2] || 'oMvmC0--b8';
+const id = process.argv[2] || 'Kx7B-XvmFtE'; // Believer (IMAGINE DRAGONS) — playable
 const t1 = Date.now();
 const format = await yt.getStreamingData(id, { type: 'audio', quality: 'best', format: 'mp4', client: 'IOS' });
 console.log('stream in', Date.now() - t1, 'ms | mime =', format.mime_type, '| has url =', !!format.url);

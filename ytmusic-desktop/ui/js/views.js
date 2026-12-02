@@ -263,7 +263,19 @@ async function runSearch(query, kind) {
     }
     body.innerHTML = html;
     body.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => runSearch(lastQuery, t.dataset.k)));
-    bindRows((r.songs || []).concat(r.videos || []));
+    // Bind rows per section so each row's index maps to its own list, not a
+    // combined list (songs + videos concatenated would offset indices).
+    body.querySelectorAll('.rows').forEach((rowsEl) => {
+      const section = rowsEl.closest('.section');
+      if (!section) return;
+      const h = section.querySelector('.section-title')?.textContent || '';
+      const list = h === 'Video' ? (r.videos || []) : (r.songs || []);
+      if (list.length) {
+        rowsEl.querySelectorAll('.row').forEach((el) => {
+          el.addEventListener('click', () => playAt(list, Number(el.dataset.i)));
+        });
+      }
+    });
     bindCards();
   } catch (e) {
     body.innerHTML = '<div class="boot">Gagal mencari.</div>';

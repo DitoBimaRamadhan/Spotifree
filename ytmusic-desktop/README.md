@@ -1,4 +1,4 @@
-# Spotifree YT Music — Desktop (Windows)
+# Spotifree — Desktop (Windows)
 
 Player musik desktop Windows yang **disokong YouTube Music** — tanpa login, tanpa iklan,
 langsung dari katalog YouTube Music. UI bergaya **liquid glass**: panel frosted transparan
@@ -40,7 +40,7 @@ npm start            # dev — jalankan dari source (ui/ live)
 ## Build installer Windows
 
 ```bash
-npm run dist        # electron-builder → dist/Spotifree YT Music Setup <versi>.exe
+npm run dist        # electron-builder → dist/Spotifree Setup 1.1.0.exe
 ```
 
 Install hasil build untuk memakai versi terbaru UI — exe ter-install membaca snapshot build,
@@ -74,3 +74,7 @@ bukan source secara langsung.
 - File player besar dianalisis sekali lalu di-cache ke `userData/youtubei-cache`.
 - Karena audio diputar via `<audio>` (Chromium), link stream hanya dipakai renderer; tidak ada
   CORS issue untuk playback.
+- Relay `ytstream://`: `protocol.handle` cache URL stream ter-resolve, teruskan upstream
+  googlevideo. Header `Range: bytes=0-` tak-terbatas diubah jadi byte-range terbatas
+  (chunk ≤ ~16 MB). Edge YouTube menolak Range tak-terbatas (HTTP 403); tanpa relay ini,
+  playback `<audio>` gagal.

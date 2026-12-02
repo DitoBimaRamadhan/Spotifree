@@ -10,7 +10,7 @@ index.html          web app statis (root) — ES module, audio via Jamendo API +
 css/style.css       style web (Spotify-like)
 js/                 logic web (app/audio/data)
 desktop/            app Electron lama (Spotifree 1.0.1) — serve web root via loopback HTTP
-ytmusic-desktop/    app Electron utama (Spotifree YT Music) — pemutar YouTube Music,
+ytmusic-desktop/    app Electron utama (Spotifree) — pemutar YouTube Music,
                     UI liquid glass, build installer Windows
 ```
 
@@ -24,7 +24,7 @@ Buka `index.html` dengan Live Server, atau tekan F5. Tanpa tahap kompilasi.
 cd ytmusic-desktop
 npm install
 npm start            # dev dari source
-npm run dist         # build installer Windows (dist/Spotifree YT Music Setup <versi>.exe)
+npm run dist         # build installer Windows (dist/Spotifree Setup <versi>.exe)
 ```
 
 App desktop: YouTube Music (youtubei.js), tanpa login, UI liquid glass ala Spotify.

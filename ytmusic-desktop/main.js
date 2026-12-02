@@ -17,6 +17,9 @@ const downloader = createDownloader({
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'spotdl', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
+  // ytstream relays the raw googlevideo URL with bounded byte ranges, because
+  // YouTube edges reject the unbounded Range (bytes=0-) Chromium's media loader sends.
+  { scheme: 'ytstream', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
 ]);
 
 // --- IPC ---
@@ -24,7 +27,17 @@ ipcMain.handle('suggest', (_e, input) => yt.getSuggestions(input));
 ipcMain.handle('search', (_e, q, kind) => yt.searchMusic(q, kind));
 ipcMain.handle('home', () => yt.getHomeShelves());
 ipcMain.handle('explore', () => yt.getExploreShelves());
-ipcMain.handle('stream', (_e, videoId) => yt.getAudio(videoId));
+// Cache resolved stream URLs so ytstream:// protocol can relay them without
+// re-resolving on every media-range request (media loader issues many).
+const streamUrlCache = new Map();
+ipcMain.handle('stream', async (_e, videoId) => {
+  let entry = streamUrlCache.get(videoId);
+  if (!entry) {
+    entry = await yt.getAudio(videoId);
+    streamUrlCache.set(videoId, entry);
+  }
+  return { ...entry, url: `ytstream://f/${videoId}` };
+});
 ipcMain.handle('upnext', (_e, videoId) => yt.getUpNext(videoId));
 ipcMain.handle('album', (_e, id) => yt.getCollection('album', id));
 ipcMain.handle('playlist', (_e, id) => yt.getCollection('playlist', id));
@@ -69,6 +82,45 @@ app.whenReady().then(() => {
       if (!fs.existsSync(file)) return new Response('missing', { status: 404 });
       return net.fetch(pathToFileURL(file).toString());
     } catch { return new Response('error', { status: 500 }); }
+  });
+
+  // ytstream:// relays the upstream googlevideo URL, but converts the media
+  // loader's unbounded Range (bytes=0-) into a bounded byte range, which YouTube
+  // edges accept. Without this, <audio> gets HTTP 403 and playback fails.
+  protocol.handle('ytstream', async (req) => {
+    try {
+      const u = new URL(req.url);
+      if (u.host !== 'f') return new Response('not found', { status: 404 });
+      const videoId = decodeURIComponent(u.pathname.replace(/^\//, ''));
+      const entry = streamUrlCache.get(videoId);
+      if (!entry) return new Response('no stream cached', { status: 404 });
+
+      // Parse the media loader's Range header; default to 0- if absent.
+      const want = req.headers.get('range') || 'bytes=0-';
+      const m = /bytes=(\d+)-(\d*)/.exec(want);
+      let from = m ? Number(m[1]) : 0;
+      if (!Number.isFinite(from) || from < 0) from = 0;
+      // Ask upstream for a bounded chunk (fall back to a generous ~4 MB chunk
+      // when the loader only gives an open-ended range). The media loader will
+      // issue the next range once it sees a valid Content-Range.
+      const chunk = m && m[2] ? Number(m[2]) - from + 1 : 4 * 1024 * 1024;
+      const to = from + Math.min(Math.max(chunk, 1), 16 * 1024 * 1024) - 1;
+
+      const upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
+      if (!upstream.ok) return new Response('upstream ' + upstream.status, { status: 502 });
+      const body = await upstream.arrayBuffer();
+      const total = upstream.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
+
+      const headers = {
+        'Content-Type': entry.mime || 'audio/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(body.byteLength),
+        'Content-Range': `bytes ${from}-${from + body.byteLength - 1}/${total}`,
+      };
+      return new Response(body, { status: 206, headers });
+    } catch (e) {
+      return new Response(String(e?.message || e), { status: 500 });
+    }
   });
 
   createWindow();
