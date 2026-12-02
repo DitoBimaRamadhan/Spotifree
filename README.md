@@ -2,7 +2,8 @@
 
 Cross-platform CLI + installer replicating [DitoBimaRamadhan/Spotifree](https://github.com/DitoBimaRamadhan/Spotifree)
 — a command-line tool that customizes the official Spotify desktop client (a rebranded
-fork of Spicetify CLI, LGPL-2.1). Also includes a static website.
+fork of Spicetify CLI, LGPL-2.1). Also ships a landing site and an Electron desktop
+music-streaming app (`desktop-app/`).
 
 ## Layout
 
@@ -13,10 +14,12 @@ cli/          Go CLI replica (module github.com/spotifree/cli)
   Extensions/ bundled extensions
   CustomApps/ bundled custom apps
   jsHelper/   JS helper + built spicetifyWrapper.js bundle
-web/          static responsive website (landing/docs)
+index.html     Landing/docs site for the CLI (plus css/, js/)
+css/          styles for the landing site
+js/           scripts for the landing site
 packaging/    NSIS installer script (setup.nsi)
-Spotifree.setup.exe     Windows installer (built from packaging/setup.nsi)
-desktop-app/  Electron desktop music-streaming app (iTunes/Jamendo previews, offline)
+Spotifree.setup.exe     CLI Windows installer (built from packaging/setup.nsi)
+desktop-app/  Electron desktop music-streaming app (iTunes/Jamendo previews, offline) — see desktop-app/README.md
 ```
 
 ## Install
@@ -32,14 +35,20 @@ sudo mv spotifree-* /usr/local/bin/spotifree
 
 ## Releases
 
-All installers and portable builds are published as GitHub release assets:
+All installers and builds are published as GitHub release assets:
 
-<https://github.com/DitoBimaRamadhan/Spotifree/releases/latest>
+<https://github.com/DitoBimaRamadhan/Spotifree/releases>
 
+**CLI — v0.0.5**
 - `Spotifree.setup.exe` — Windows installer (NSIS)
 - `spotifree-linux-{amd64,arm64}` — portable Linux builds
 - `spotifree-darwin-{amd64,arm64}` — portable macOS builds
 - `spotifree-windows-{amd64,arm64}` — portable Windows builds
+
+**Desktop app — v1.0.1**
+- `Spotifree.setup.exe` — Windows installer (Electron)
+- `Spotifree-win-x64-package.zip` — packaged Windows x64 build
+- `SHA256SUMS` — checksums
 
 ## Build
 
@@ -69,7 +78,8 @@ npx --yes esbuild src/jsHelper/spicetifyWrapper/index.js --bundle \
 
 Aplikasi streaming musik desktop (Electron) bergaya modern: preview 30 detik dari iTunes
 Search API, lagu full-length Jamendo, fallback offline (generator WebAudio), dan putar file
-lokal. Lihat [`desktop-app/README.md`](desktop-app/README.md) untuk detail & build installer.
+lokal. Unduh installer Windows di [release v1.0.1](https://github.com/DitoBimaRamadhan/Spotifree/releases/tag/v1.0.1);
+lihatatdesktop-app/README.md`](desktop-app/README.md) untuk detail & build installer.
 
 ## Fidelity notes
 
