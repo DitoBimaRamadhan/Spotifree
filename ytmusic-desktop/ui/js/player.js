@@ -1,0 +1,245 @@
+// player.js — hardened audio engine + queue + player-bar UI.
+
+export const store = {
+  queue: [],
+  index: -1,
+  current: null,
+  liked: new Set(JSON.parse(localStorage.getItem('liked') || '[]')),
+  history: JSON.parse(localStorage.getItem('history') || '[]'),
+  shuffle: false,
+  repeat: 'off',          // off | all | one
+  seeking: false,
+  muted: false,
+  lastVol: Number(localStorage.getItem('vol') || 80),
+  loading: false,
+};
+
+export function persistLiked() { localStorage.setItem('liked', JSON.stringify([...store.liked])); }
+export function pushHistory(s) {
+  if (!s) return;
+  store.history.unshift(s);
+  store.history = store.history.slice(0, 120);
+  localStorage.setItem('history', JSON.stringify(store.history));
+}
+
+const audio = document.getElementById('audio');
+const playBtn = document.getElementById('playBtn');
+const seekEl = document.getElementById('seek');
+const curEl = document.getElementById('curTime');
+const durEl = document.getElementById('durTime');
+const volEl = document.getElementById('vol');
+
+export function fmt(sec) {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+function pause() { playBtn.classList.toggle('playing', !audio.paused); }
+function updateArt() {
+  const s = store.current;
+  document.getElementById('pbTitle').textContent = s ? s.title : 'Belum ada lagu';
+  document.getElementById('pbArtist').textContent = s ? (s.artist || '') : '';
+  document.getElementById('pbArt').style.backgroundImage = s && s.thumb ? `url("${s.thumb}")` : '';
+  document.getElementById('likeBtn').classList.toggle('on', !!(s && store.liked.has(s.id)));
+  document.getElementById('repeatBtn').classList.toggle('on', store.repeat !== 'off');
+  document.getElementById('shuffleBtn').classList.toggle('on', store.shuffle);
+}
+function setLoading(on) {
+  store.loading = on;
+  playBtn.classList.toggle('loading', on);
+  playBtn.disabled = on;
+}
+
+export async function loadStream(song) {
+  if (song.streamUrl) return song.streamUrl;
+  if (song.url && song.url.startsWith('spotdl://')) return song.url;
+  return (await window.api.stream(song.id)).url;
+}
+
+export async function playSong(song, opts = {}) {
+  if (!song) return;
+  const same = store.current && store.current.id === song.id;
+  if (same && audio.src && !audio.paused && !opts.force) return; // already playing
+  if (same && opts.togglePause) { toggle(); return; }
+  store.current = song;
+  updateArt();
+  pushHistory(song);
+  if (same && audio.src && opts.force) audio.currentTime = 0;
+  setLoading(true);
+  try {
+    const url = await loadStream(song);
+    song.streamUrl = url;
+    if (audio.src !== url) audio.src = url;
+    await audio.play().catch(() => {});
+  } catch (e) {
+    toast('Gagal memuat lagu: ' + String(e?.message || e).slice(0, 80));
+  } finally {
+    setLoading(false);
+    pause();
+    updateTime();
+  }
+}
+
+function playItem(i) { const s = store.queue[i]; if (s) playSong(s); }
+
+export function playQueue(list, start = 0) {
+  if (!list || !list.length) return;
+  store.queue = list.slice();
+  store.index = start;
+  playItem(start);
+}
+export function playAt(list, i) {
+  store.queue = list.slice();
+  store.index = i;
+  playItem(i);
+}
+
+async function ensureUpNext() {
+  const cur = store.current;
+  if (!cur) return false;
+  const seen = new Set(store.queue.map((s) => s.id));
+  try {
+    const nextList = await window.api.upnext(cur.id);
+    const fresh = nextList.filter((s) => !seen.has(s.id));
+    if (fresh.length) { store.queue.push(...fresh); return true; }
+  } catch {}
+  return false;
+}
+
+function stopPlayback() { audio.pause(); }
+
+async function advance() {
+  if (audio.loop) return;
+  let list = store.queue;
+  let i = store.index + 1;
+  if (store.shuffle && list.length > 1) i = Math.floor(Math.random() * list.length);
+  if (i >= list.length) {
+    if (store.repeat === 'all' && list.length) { i = 0; }
+    else if (list.length) {
+      const added = await ensureUpNext();
+      if (added) { i = store.index + 1; if (i >= store.queue.length) return; }
+      else { stopPlayback(); toast('Akhir antrian'); return; }
+    } else { stopPlayback(); return; }
+  }
+  store.index = i;
+  playItem(i);
+}
+
+export function next() { advance(); }
+export function prev() {
+  if (!store.queue.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  store.index = Math.max(0, store.index - 1);
+  playItem(store.index);
+}
+export function toggle() {
+  if (!store.current) { toast('Pilih lagu dulu'); return; }
+  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+}
+export function toggleShuffle() { store.shuffle = !store.shuffle; updateArt(); }
+export function cycleRepeat() {
+  store.repeat = store.repeat === 'off' ? 'all' : store.repeat === 'all' ? 'one' : 'off';
+  audio.loop = store.repeat === 'one';
+  updateArt();
+}
+export function toggleLike() {
+  const s = store.current;
+  if (!s) return;
+  if (store.liked.has(s.id)) store.liked.delete(s.id); else store.liked.add(s.id);
+  persistLiked(); updateArt();
+}
+export function toggleMute() {
+  store.muted = !store.muted;
+  audio.muted = store.muted;
+  document.getElementById('volIcon').classList.toggle('on', store.muted);
+  if (!store.muted && audio.volume === 0) { audio.volume = store.lastVol / 100; volEl.value = store.lastVol; }
+}
+
+function updateTime() {
+  const d = audio.duration || 0;
+  if (!store.seeking) {
+    const p = d ? (audio.currentTime / d) * 100 : 0;
+    seekEl.value = p;
+    curEl.textContent = fmt(audio.currentTime);
+    seekEl.style.background = `linear-gradient(90deg, var(--accent) ${p}%, #4d4d4d ${p}%)`;
+  }
+  durEl.textContent = fmt(d);
+}
+
+export function bindUI() {
+  audio.addEventListener('timeupdate', updateTime);
+  audio.addEventListener('ended', () => advance());
+  audio.addEventListener('error', () => {
+    if (!store.current) return;
+    toast('Gagal memutar, lanjut lagu berikutnya…');
+    setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
+  });
+
+  playBtn.addEventListener('click', toggle);
+  document.getElementById('nextBtn').addEventListener('click', next);
+  document.getElementById('prevBtn').addEventListener('click', prev);
+  document.getElementById('shuffleBtn').addEventListener('click', toggleShuffle);
+  document.getElementById('repeatBtn').addEventListener('click', cycleRepeat);
+  document.getElementById('likeBtn').addEventListener('click', toggleLike);
+  document.getElementById('volIcon').addEventListener('click', toggleMute);
+  document.getElementById('dlBtn').addEventListener('click', async () => {
+    const s = store.current;
+    if (!s) { toast('Putar lagu dulu'); return; }
+    toast('Mengunduh…');
+    const r = await window.api.download({ id: s.id, title: s.title, artist: s.artist, album: s.album, duration: s.duration, thumb: s.thumb });
+    toast(r.ok ? `Tersimpan: ${r.entry.title}` : 'Unduh gagal: ' + String(r.error || '').slice(0, 60));
+    window.dispatchEvent(new CustomEvent('downloads-changed'));
+  });
+
+  // seek — smooth scrub, commit only on release
+  seekEl.addEventListener('pointerdown', () => { store.seeking = true; });
+  seekEl.addEventListener('input', () => {
+    const d = audio.duration || 0;
+    curEl.textContent = fmt((seekEl.value / 100) * d);
+  });
+  seekEl.addEventListener('change', () => {
+    const d = audio.duration || 0;
+    audio.currentTime = (seekEl.value / 100) * d;
+    store.seeking = false;
+    updateTime();
+  });
+  seekEl.addEventListener('pointerup', () => { store.seeking = false; });
+
+  // volume
+  volEl.value = store.lastVol;
+  audio.volume = store.lastVol / 100;
+  const volFill = () => { volEl.style.background = `linear-gradient(90deg, var(--accent) ${store.lastVol}%, #4d4d4d ${store.lastVol}%)`; };
+  volFill();
+  volEl.addEventListener('input', () => {
+    store.lastVol = Number(volEl.value);
+    audio.volume = store.lastVol / 100;
+    audio.muted = store.lastVol === 0 ? true : false;
+    store.muted = audio.muted;
+    document.getElementById('volIcon').classList.toggle('on', store.muted);
+    localStorage.setItem('vol', String(store.lastVol));
+    volFill();
+  });
+
+  // keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'ArrowRight') { audio.currentTime = Math.min((audio.duration || 0), audio.currentTime + 5); }
+    else if (e.code === 'ArrowLeft') { audio.currentTime = Math.max(0, audio.currentTime - 5); }
+    else if (e.key === 'n' || e.key === 'N') next();
+    else if (e.key === 'p' || e.key === 'P') prev();
+  });
+
+  updateArt();
+  pause();
+  updateTime();
+}
+
+// toast helper
+window.toast = function (msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window.__t);
+  window.__t = setTimeout(() => t.classList.remove('show'), 2600);
+};

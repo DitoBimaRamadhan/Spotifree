@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id" data-theme="spotify">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spotifree YT Music</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="ambient" aria-hidden="true"></canvas>
+  <div class="app">
+    <aside class="rail" id="rail">
+      <div class="rail-brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-name">Spotifree</span>
+      </div>
+      <nav class="rail-nav" aria-label="Navigasi">
+        <button class="nav-item" data-route="home"><span class="ni-ic svg-home"></span><span>Beranda</span></button>
+        <button class="nav-item" data-route="search"><span class="ni-ic svg-search"></span><span>Cari</span></button>
+        <button class="nav-item" data-route="library"><span class="ni-ic svg-library"></span><span>Koleksi</span></button>
+        <button class="nav-item" data-route="downloads"><span class="ni-ic svg-dl"></span><span>Unduhan</span></button>
+      </nav>
+      <div class="rail-head">Tema</div>
+      <div class="themes" id="themeRow">
+        <button data-theme-i="spotify" title="Spotify" aria-label="Tema Spotify"></button>
+        <button data-theme-i="midnight" title="Midnight" aria-label="Tema midnight"></button>
+        <button data-theme-i="mint" title="Mint" aria-label="Tema mint"></button>
+        <button data-theme-i="aurora" title="Aurora" aria-label="Tema aurora"></button>
+      </div>
+      <button class="tab" id="glassToggle" style="margin:10px 12px 0;width:calc(100% - 24px);border-radius:999px">Glass: On</button>
+      <div class="rail-foot">
+        <button class="nav-item ghost" data-action="toggleLyrics"><span class="ni-ic svg-lyrics"></span><span>Lirik</span></button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="topbar"><div class="tb-title" id="tbTitle">Beranda</div></div>
+      <div class="viewwrap" id="view" tabindex="-1">
+        <div class="boot">Memuat…</div>
+      </div>
+    </main>
+
+    <footer class="playerbar" id="playerbar">
+      <div class="pb-track">
+        <div class="pb-art" id="pbArt" aria-hidden="true"></div>
+        <div class="pb-meta">
+          <div class="pb-title" id="pbTitle">Belum ada lagu</div>
+          <div class="pb-artist" id="pbArtist"></div>
+        </div>
+        <button class="icon-btn" id="likeBtn" aria-label="Sukai"><span class="svg-heart"></span></button>
+        <button class="icon-btn" id="dlBtn" aria-label="Unduh"><span class="svg-dl"></span></button>
+      </div>
+      <div class="pb-center">
+        <div class="pb-buttons">
+          <button class="icon-btn" id="shuffleBtn" aria-label="Acak"><span class="svg-shuffle"></span></button>
+          <button class="icon-btn" id="prevBtn" aria-label="Sebelumnya"><span class="svg-prev"></span></button>
+          <button class="play-btn" id="playBtn" aria-label="Putar/hentikan">
+            <span class="svg-play"></span><span class="svg-pause"></span>
+          </button>
+          <button class="icon-btn" id="nextBtn" aria-label="Berikutnya"><span class="svg-next"></span></button>
+          <button class="icon-btn" id="repeatBtn" aria-label="Ulangi"><span class="svg-repeat"></span></button>
+          <button class="icon-btn" id="queueBtn" aria-label="Antrian"><span class="svg-queue"></span></button>
+        </div>
+        <div class="pb-progress">
+          <span class="pb-time" id="curTime">0:00</span>
+          <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Posisi">
+          <span class="pb-time" id="durTime">0:00</span>
+        </div>
+      </div>
+      <div class="pb-volume">
+        <button class="icon-btn" id="volIcon" aria-label="Bisukan"><span class="svg-vol"></span></button>
+        <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume">
+      </div>
+    </footer>
+  </div>
+
+  <div class="lyrics-panel" id="lyricsPanel"><div class="lp-inner" id="lyricsBody"></div></div>
+  <div class="lyrics-panel" id="queuePanel"><div class="lp-inner" id="queueBody"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <audio id="audio"></audio>
+  <script type="module" src="js/player.js"></script>
+  <script type="module" src="js/views.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

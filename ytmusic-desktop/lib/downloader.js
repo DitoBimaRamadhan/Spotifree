@@ -1,0 +1,108 @@
+// lib/downloader.js — download music with yt-dlp (or direct-stream fallback).
+// yt-dlp is preferred; if it is not found on PATH we try to fetch the portable exe
+// once into userData/bin, and otherwise fall back to saving the stream URL we already
+// get from youtubei.js. A JSON index under downloads/ tracks saved songs.
+
+const { execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
+
+function createDownloader({ baseDir, getStream }) {
+  const dir = baseDir;
+  const bin = path.join(dir, 'bin');
+  const dl = path.join(dir, 'downloads');
+  const indexFile = path.join(dl, 'index.json');
+  fs.mkdirSync(dl, { recursive: true });
+  fs.mkdirSync(bin, { recursive: true });
+  const localYtDlp = path.join(bin, 'yt-dlp.exe');
+  let ytDlp = null;
+
+  function loadIndex() {
+    try { return JSON.parse(fs.readFileSync(indexFile, 'utf8')); } catch { return []; }
+  }
+  function saveIndex(list) {
+    try { fs.writeFileSync(indexFile, JSON.stringify(list)); } catch {}
+  }
+
+  async function findYtDlp() {
+    if (ytDlp) return ytDlp;
+    if (fs.existsSync(localYtDlp)) { ytDlp = localYtDlp; return ytDlp; }
+    // search PATH (Windows)
+    await new Promise((resolve) => {
+      execFile('where', ['yt-dlp'], { windowsHide: true }, (err, stdout) => {
+        if (!err && stdout) { ytDlp = stdout.split('\n')[0].trim() || null; }
+        resolve();
+      });
+    });
+    if (ytDlp) return ytDlp;
+    // fetch portable binary (one-time)
+    try {
+      const res = await fetch(YTDLP_URL);
+      if (res.ok) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        fs.writeFileSync(localYtDlp, buf);
+        ytDlp = localYtDlp;
+      }
+    } catch {}
+    return ytDlp;
+  }
+
+  function runYtDlp(url, outBase) {
+    return new Promise((resolve, reject) => {
+      const args = ['-f', 'bestaudio', '-x', '--audio-format', 'm4a', '--audio-quality', '0', '--no-playlist', '-o', `${outBase}.%(ext)s`, '--no-warnings', '--no-progress', url];
+      execFile(ytDlp, args, { windowsHide: true, timeout: 180000, maxBuffer: 8 * 1024 * 1024 }, (err) => {
+        if (err) return reject(err);
+        // find produced file
+        let f = null;
+        for (const name of fs.readdirSync(path.dirname(outBase))) {
+          if (name.startsWith(path.basename(outBase))) f = path.join(path.dirname(outBase), name);
+        }
+        resolve(f);
+      });
+    });
+  }
+
+  async function downloadDirect(videoId, outBase) {
+    const info = await getStream(videoId);
+    if (!info?.url) throw new Error('no stream url');
+    const res = await fetch(info.url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const out = `${outBase}.m4a`;
+    const ws = fs.createWriteStream(out);
+    await new Promise((resolve, reject) => {
+      res.body.pipe(ws).on('finish', resolve).on('error', reject);
+    });
+    return out;
+  }
+
+  async function download(song) {
+    const safe = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const outBase = path.join(dl, `${safe}`);
+    const yt = await findYtDlp();
+    let file;
+    if (yt) {
+      try {
+        file = await runYtDlp(`https://www.youtube.com/watch?v=${song.id}`, outBase);
+      } catch { file = null; }
+    }
+    if (!file) file = await downloadDirect(song.id, outBase);
+    if (!file || !fs.existsSync(file)) throw new Error('download produced no file');
+
+    const list = loadIndex().filter((e) => e.id !== song.id);
+    const entry = {
+      id: song.id, title: song.title || song.id, artist: song.artist || '',
+      album: song.album, duration: song.duration, thumb: song.thumb,
+      file, url: `spotdl://f/${encodeURIComponent(path.basename(file))}`,
+      added: Date.now(),
+    };
+    list.unshift(entry);
+    saveIndex(list);
+    return entry;
+  }
+
+  return { download, list: loadIndex, findYtDlp };
+}
+
+module.exports = { createDownloader };

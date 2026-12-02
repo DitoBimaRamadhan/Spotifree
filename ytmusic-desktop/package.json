@@ -1,0 +1,47 @@
+{
+  "name": "ytmusic-desktop",
+  "productName": "Spotifree YT Music",
+  "version": "1.0.0",
+  "description": "Desktop music player for Windows — YouTube Music powered, Spotify-style UI, zyx-inspired",
+  "main": "main.js",
+  "author": "Spotifree",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "youtubei.js": "^18.3.0"
+  },
+  "devDependencies": {
+    "electron": "^36.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.spotifree.ytmusic",
+    "productName": "Spotifree YT Music",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "ui/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "${productName} Setup ${version}.exe"
+    }
+  }
+}
