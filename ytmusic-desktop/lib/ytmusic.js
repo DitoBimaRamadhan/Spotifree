@@ -98,25 +98,47 @@ function createClient(cacheDir) {
     });
   }
   const CLIENT_TIMEOUT = 7000;
-  const CLIENTS = ['IOS', 'ANDROID', 'TV', 'YTMUSIC', 'WEB'];
+  const CLIENTS = ['WEB', 'YTMUSIC', 'IOS', 'ANDROID', 'TV'];
+
+  // Session creation does network I/O; a transient "fetch failed" here used to
+  // escape the IPC boundary as a raw TypeError. Retry once, then report cleanly.
+  async function ensurePlaySession() {
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await withTimeout(getSession(), hasSession() ? 15000 : 45000, 'create session');
+      } catch (e) {
+        lastErr = e;
+        sessionPromise = null; // drop the failed promise so the retry rebuilds it
+      }
+    }
+    const cause = lastErr?.cause ? ` (cause: ${lastErr.cause.code || lastErr.cause.message || lastErr.cause})` : '';
+    throw new Error(`session failed: ${String(lastErr?.message || lastErr).slice(0, 120)}${cause}`);
+  }
 
   async function getAudio(videoId) {
-    const [inst] = await Promise.all([withTimeout(getSession(), hasSession() ? 15000 : 45000, 'create session')]);
+    const inst = await ensurePlaySession();
     const errors = [];
     const start = Date.now();
     for (const client of CLIENTS) {
       if (Date.now() - start > 25000) break;
       try {
         const format = await withTimeout(inst.getStreamingData(videoId, { type: 'audio', quality: 'best', format: 'mp4', client }), CLIENT_TIMEOUT, 'get stream');
-        const url = format.url;
+        const url = format?.url;
         if (!url) throw new Error('no url');
         const ctrl = new AbortController();
-        const probe = await withTimeout(fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }), CLIENT_TIMEOUT, 'probe').catch((e) => { ctrl.abort(); throw e; });
+        let probe;
+        try {
+          probe = await withTimeout(fetch(url, { headers: { Range: 'bytes=0-1' }, signal: ctrl.signal }), CLIENT_TIMEOUT, 'probe');
+        } catch (e) {
+          ctrl.abort();
+          throw e;
+        }
         if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
         return { url, client, mime: format.mime_type, host: new URL(url).host };
       } catch (e) { errors.push(`${client}: ${String(e?.message || e).slice(0, 120)}`); }
     }
-    throw new Error('No client returned a playable stream.\n' + errors.join('\n'));
+    throw new Error('Tidak ada klien yang menghasilkan stream.\n' + errors.join('\n'));
   }
 
   // --- browse data ---

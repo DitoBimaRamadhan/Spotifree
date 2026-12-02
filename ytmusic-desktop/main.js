@@ -4,6 +4,25 @@ const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+
+// YouTube sends ~18 KB of response headers; Electron's bundled Node caps
+// headers at 16 KB, so every fetch to youtube.com dies with
+// UND_ERR_HEADERS_OVERFLOW ("TypeError: fetch failed"). Raise the limit and
+// route global fetch through an undici agent that honours it. Must run before
+// youtubei.js creates any client.
+(function patchFetchHeaderLimit() {
+  try {
+    const http = require('node:http');
+    http.maxHeaderSize = 256 * 1024;
+    const undici = require('undici');
+    const agent = new undici.Agent({ maxHeaderSize: 256 * 1024, connect: { maxHeaderSize: 256 * 1024 } });
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (input, init = {}) => origFetch(input, { ...init, dispatcher: init.dispatcher || agent });
+  } catch (e) {
+    console.error('fetch header-limit patch failed:', e?.message || e);
+  }
+})();
+
 const { createClient } = require('./lib/ytmusic.js');
 const { importSpotifyPlaylist } = require('./lib/spotifyImport.js');
 const { createDownloader } = require('./lib/downloader.js');
@@ -17,9 +36,6 @@ const downloader = createDownloader({
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'spotdl', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
-  // ytstream relays the raw googlevideo URL with bounded byte ranges, because
-  // YouTube edges reject the unbounded Range (bytes=0-) Chromium's media loader sends.
-  { scheme: 'ytstream', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
 ]);
 
 // --- IPC ---
@@ -27,17 +43,27 @@ ipcMain.handle('suggest', (_e, input) => yt.getSuggestions(input));
 ipcMain.handle('search', (_e, q, kind) => yt.searchMusic(q, kind));
 ipcMain.handle('home', () => yt.getHomeShelves());
 ipcMain.handle('explore', () => yt.getExploreShelves());
-// Cache resolved stream URLs so ytstream:// protocol can relay them without
-// re-resolving on every media-range request (media loader issues many).
+
+// Cache resolved stream URLs and buffers. entry carries googlevideo URL.
 const streamUrlCache = new Map();
+const bufferCache = new Map(); // videoId -> Buffer
+const STREAM_TTL = 30 * 60 * 1000;
+
 ipcMain.handle('stream', async (_e, videoId) => {
-  let entry = streamUrlCache.get(videoId);
-  if (!entry) {
-    entry = await yt.getAudio(videoId);
-    streamUrlCache.set(videoId, entry);
+  try {
+    let entry = streamUrlCache.get(videoId);
+    if (entry && Date.now() - entry.at > STREAM_TTL) { streamUrlCache.delete(videoId); entry = null; }
+    if (!entry) {
+      entry = { ...(await yt.getAudio(videoId)), at: Date.now() };
+      streamUrlCache.set(videoId, entry);
+    }
+    return { ok: true, ...entry, url: `http://127.0.0.1:${relayPort}/f/${videoId}` };
+  } catch (e) {
+    try { fs.appendFileSync(path.join(userData, 'stream-error.log'), `[${new Date().toISOString()}] ${videoId}\n${e?.stack || e}\n\n`); } catch {}
+    return { ok: false, error: `stream: ${String(e?.message || e).slice(0, 160)}` };
   }
-  return { ...entry, url: `ytstream://f/${videoId}` };
 });
+
 ipcMain.handle('upnext', (_e, videoId) => yt.getUpNext(videoId));
 ipcMain.handle('album', (_e, id) => yt.getCollection('album', id));
 ipcMain.handle('playlist', (_e, id) => yt.getCollection('playlist', id));
@@ -57,7 +83,7 @@ function createWindow() {
     height: 600,
     minWidth: 900,
     minHeight: 500,
-    title: 'Spotifree YT Music',
+    title: 'Spotifree',
     backgroundColor: '#121212',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -70,7 +96,103 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 }
 
+// Local HTTP relay for audio. Chromium's FFmpeg demuxer rejects custom
+// schemes, so we serve googlevideo bytes over loopback HTTP with range support.
+// If the upstream URL signature fails for a specific range request (common with
+// IOS client), we download the full stream once and serve from buffer.
+const http = require('node:http');
+let relayPort = 0;
+
+function startRelay() {
+  const server = http.createServer(async (req, res) => {
+    try {
+      const m = /^\/f\/([^/?#]+)/.exec(req.url || '');
+      if (!m) { res.writeHead(404); return res.end('not found'); }
+      const videoId = decodeURIComponent(m[1]);
+      const entry = streamUrlCache.get(videoId);
+      if (!entry) { res.writeHead(404); return res.end('no stream cached'); }
+
+      // 1. Serve from buffer if available
+      const buf = bufferCache.get(videoId);
+      if (buf) {
+        const range = req.headers['range'];
+        if (range) {
+          const rm = /bytes=(\d+)-(\d*)/.exec(range);
+          let from = rm ? Number(rm[1]) : 0;
+          let to = rm && rm[2] ? Number(rm[2]) : buf.length - 1;
+          to = Math.min(to, buf.length - 1);
+          if (from >= buf.length) { res.writeHead(416); return res.end(); }
+          const slice = buf.subarray(from, to + 1);
+          res.writeHead(206, {
+            'Content-Type': entry.mime || 'audio/mp4',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${from}-${to}/${buf.length}`,
+            'Content-Length': slice.length,
+            'Access-Control-Allow-Origin': '*',
+          });
+          return res.end(slice);
+        }
+        res.writeHead(200, { 'Content-Type': entry.mime || 'audio/mp4', 'Content-Length': buf.length, 'Access-Control-Allow-Origin': '*' });
+        return res.end(buf);
+      }
+
+      // 2. Proxy-serve with safe clamped range (1 MB chunk)
+      const want = req.headers['range'] || 'bytes=0-';
+      const rm = /bytes=(\d+)-(\d*)/.exec(want);
+      let from = rm ? Number(rm[1]) : 0;
+      if (!Number.isFinite(from) || from < 0) from = 0;
+      const CHUNK = 1024 * 1024;
+      const chunk = rm && rm[2] ? Number(rm[2]) - from + 1 : CHUNK;
+      const to = from + Math.min(Math.max(chunk, 1), CHUNK) - 1;
+
+      const upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
+
+      // 3. Fallback: if range rejected, download full file to buffer
+      if (!upstream.ok && (upstream.status === 403 || upstream.status === 410)) {
+        const full = await fetch(entry.url, { headers: { Range: 'bytes=0-' } });
+        if (full.ok) {
+          const b = Buffer.from(await full.arrayBuffer());
+          bufferCache.set(videoId, b);
+          // serve from the new buffer immediately
+          const slice = b.subarray(from, Math.min(from + CHUNK, b.length));
+          res.writeHead(206, {
+            'Content-Type': entry.mime || 'audio/mp4',
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes ${from}-${from + slice.length - 1}/${b.length}`,
+            'Content-Length': String(slice.length),
+            'Access-Control-Allow-Origin': '*',
+          });
+          return res.end(slice);
+        }
+        streamUrlCache.delete(videoId);
+        res.writeHead(502); return res.end('upstream ' + upstream.status);
+      }
+
+      if (!upstream.ok) { res.writeHead(502); return res.end('upstream ' + upstream.status); }
+      const body = Buffer.from(await upstream.arrayBuffer());
+      const total = upstream.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
+      res.writeHead(206, {
+        'Content-Type': entry.mime || 'audio/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(body.byteLength),
+        'Content-Range': `bytes ${from}-${from + body.byteLength - 1}/${total}`,
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(body);
+    } catch (e) {
+      try { fs.appendFileSync(path.join(userData, 'stream-error.log'), `[${new Date().toISOString()}] relay ${req.url}\n${e?.stack || e}\n\n`); } catch {}
+      if (!res.headersSent) res.writeHead(500);
+      res.end(String(e?.message || e));
+    }
+  });
+  server.listen(0, '127.0.0.1', () => { relayPort = server.address().port; });
+  return server;
+}
+let relayServer = null;
+
 app.whenReady().then(() => {
+  relayServer = startRelay();
+
   protocol.handle('spotdl', (req) => {
     try {
       const u = new URL(req.url);
@@ -84,46 +206,7 @@ app.whenReady().then(() => {
     } catch { return new Response('error', { status: 500 }); }
   });
 
-  // ytstream:// relays the upstream googlevideo URL, but converts the media
-  // loader's unbounded Range (bytes=0-) into a bounded byte range, which YouTube
-  // edges accept. Without this, <audio> gets HTTP 403 and playback fails.
-  protocol.handle('ytstream', async (req) => {
-    try {
-      const u = new URL(req.url);
-      if (u.host !== 'f') return new Response('not found', { status: 404 });
-      const videoId = decodeURIComponent(u.pathname.replace(/^\//, ''));
-      const entry = streamUrlCache.get(videoId);
-      if (!entry) return new Response('no stream cached', { status: 404 });
-
-      // Parse the media loader's Range header; default to 0- if absent.
-      const want = req.headers.get('range') || 'bytes=0-';
-      const m = /bytes=(\d+)-(\d*)/.exec(want);
-      let from = m ? Number(m[1]) : 0;
-      if (!Number.isFinite(from) || from < 0) from = 0;
-      // Ask upstream for a bounded chunk (fall back to a generous ~4 MB chunk
-      // when the loader only gives an open-ended range). The media loader will
-      // issue the next range once it sees a valid Content-Range.
-      const chunk = m && m[2] ? Number(m[2]) - from + 1 : 4 * 1024 * 1024;
-      const to = from + Math.min(Math.max(chunk, 1), 16 * 1024 * 1024) - 1;
-
-      const upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
-      if (!upstream.ok) return new Response('upstream ' + upstream.status, { status: 502 });
-      const body = await upstream.arrayBuffer();
-      const total = upstream.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
-
-      const headers = {
-        'Content-Type': entry.mime || 'audio/mp4',
-        'Accept-Ranges': 'bytes',
-        'Content-Length': String(body.byteLength),
-        'Content-Range': `bytes ${from}-${from + body.byteLength - 1}/${total}`,
-      };
-      return new Response(body, { status: 206, headers });
-    } catch (e) {
-      return new Response(String(e?.message || e), { status: 500 });
-    }
-  });
-
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { if (relayServer) relayServer.close(); if (process.platform !== 'darwin') app.quit(); });

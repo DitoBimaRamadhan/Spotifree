@@ -1,7 +1,7 @@
 {
   "name": "ytmusic-desktop",
   "productName": "Spotifree",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Desktop music player for Windows — YouTube Music powered, Spotify-style UI, zyx-inspired",
   "main": "main.js",
   "author": "Spotifree",

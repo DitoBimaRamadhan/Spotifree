@@ -53,7 +53,8 @@ function setLoading(on) {
 export async function loadStream(song) {
   if (song.streamUrl) return song.streamUrl;
   if (song.url && song.url.startsWith('spotdl://')) return song.url;
-  return (await window.api.stream(song.id)).url;
+  const r = await window.api.stream(song.id);
+  return r.url;
 }
 
 export async function playSong(song, opts = {}) {
@@ -72,7 +73,12 @@ export async function playSong(song, opts = {}) {
     if (audio.src !== url) audio.src = url;
     await audio.play().catch(() => {});
   } catch (e) {
-    toast('Gagal memuat lagu: ' + String(e?.message || e).slice(0, 80));
+    const msg = String(e?.message || e);
+    // Hide the raw IPC/TypeError noise; show something actionable.
+    const clean = msg.includes('fetch failed') || msg.includes('remote method')
+      ? 'Gagal menghubungi YouTube Music. Coba lagi.'
+      : msg.slice(0, 100);
+    toast('Gagal memuat lagu: ' + clean);
   } finally {
     setLoading(false);
     pause();
