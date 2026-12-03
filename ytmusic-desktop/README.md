@@ -40,7 +40,7 @@ npm start            # dev — jalankan dari source (ui/ live)
 ## Build installer Windows
 
 ```bash
-npm run dist        # electron-builder → dist/Spotifree Setup 1.2.0.exe
+npm run dist        # electron-builder → dist/Spotifree Setup 1.4.1.exe
 ```
 
 Install hasil build untuk memakai versi terbaru UI — exe ter-install membaca snapshot build,
@@ -76,5 +76,7 @@ bukan source secara langsung.
   CORS issue untuk playback.
 - Relay `ytstream://`: `protocol.handle` cache URL stream ter-resolve, teruskan upstream
   googlevideo. Header `Range: bytes=0-` tak-terbatas diubah jadi byte-range terbatas
-  (chunk ≤ ~16 MB). Edge YouTube menolak Range tak-terbatas (HTTP 403); tanpa relay ini,
+  (chunk ≤ 1 MB). Edge YouTube menolak Range tak-terbatas (HTTP 403); tanpa relay ini,
   playback `<audio>` gagal.
+- Pemutaran tahan-gangguan: kegagalan transien di-retry (≤2×, resolve segar) lalu lanjut dari
+  posisi terputus; relay upstream dibatasi waktu (15s) agar stall tidak menggantung lagu.

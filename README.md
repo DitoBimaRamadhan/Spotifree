@@ -31,6 +31,9 @@ ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
 - Retry jendela kecil saat upstream menolak range lebar; kegagalan fallback tidak merusak cache track.
 - Pemutar me-retry sekali dengan resolve segar sebelum skip (tahan URL basi/transien).
 - Retry memakai `{force:true}` — cache URL dibuang & di-resolve ulang, bukan memakai URL mati yang sama.
+- Pemutaran penuh durasi: generator web memicu akhir tepat pada durasi penuh (ekor utuh, seek 100%).
+- Pemutar me-retry (≤2×) dengan resolve segar lalu melanjutkan dari posisi terputus; skip hanya jika gagal terus.
+- Relay upstream diberi batas waktu (15s) sehingga stall tidak menggantung lagu.
 
 ## Jalankan web (dev)
 
