@@ -20,7 +20,7 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.spotifree.ytmusic",
+    "appId": "com.spotifree.app",
     "productName": "Spotifree",
     "electronDist": "node_modules/electron/dist",
     "icon": "ui/assets/logo/spotifree-logo.png",
