@@ -120,6 +120,7 @@ function createClient(cacheDir) {
     const inst = await ensurePlaySession();
     const errors = [];
     const start = Date.now();
+    let fallback = null; // kandidat pertama yg lulus probe kepala (perilaku lama)
     for (const client of CLIENTS) {
       if (Date.now() - start > 25000) break;
       try {
@@ -135,9 +136,24 @@ function createClient(cacheDir) {
           throw e;
         }
         if (!probe.ok) throw new Error(`HTTP ${probe.status}`);
-        return { url, client, mime: format.mime_type, host: new URL(url).host };
+        const entry = { url, client, mime: format.mime_type, host: new URL(url).host };
+        if (!fallback) fallback = entry;
+        // Beberapa URL googlevideo hanya melayani segmen awal (~1 MB) — secara
+        // meminta di atasnya dapat 403 → lagu terpotong sebelum durasi penuh.
+        // Pastikan URL bisa melayani seluruh berkas: probe range dekat-akhir.
+        const cr = probe.headers.get('content-range') || '';
+        const totalM = cr.match(/\/(\d+)/);
+        const total = totalM ? Number(totalM[1]) : null;
+        if (total && total > 16) {
+          const t0 = total - 2;
+          try {
+            const tail = await withTimeout(fetch(url, { headers: { Range: `bytes=${t0}-${t0 + 1}` } }), 6000, 'tail probe');
+            if (tail.ok) return entry; // URL full-capable → pakai ini
+          } catch { /* lanjut klien berikut */ }
+        }
       } catch (e) { errors.push(`${client}: ${String(e?.message || e).slice(0, 120)}`); }
     }
+    if (fallback) return fallback;
     throw new Error('Tidak ada klien yang menghasilkan stream.\n' + errors.join('\n'));
   }
 

@@ -236,8 +236,27 @@ async function recoverTrack(s) {
   }
 }
 
+// Watchdog anti-stall: jika <audio> berhenti diam-diam (tanpa 'error'/'ended',
+// mis. buffer macet) saat sedang putar, pulihkan agar lagu tuntas ke durasi penuh.
+let lastProg = 0;
+let stallTicks = 0;
+function maybeRecoverStall() {
+  const c = store.current;
+  if (!c || audio.paused || audio.loop || store.seeking) { stallTicks = 0; return; }
+  const t = audio.currentTime || 0;
+  if (t === lastProg && t > 0 && audio.readyState >= 3) {
+    if (++stallTicks >= 12) {
+      stallTicks = 0;
+      toast('Pemutaran tertahan, memulihkan…');
+      recoverTrack(c);
+    }
+  } else stallTicks = 0;
+  lastProg = t;
+}
+
 async function advance() {
-  if (audio.loop) return;
+  // Tanpa guard audio.loop: saat repeat-one, 'ended' tak pernah memicu karena
+  // loop aktif, jadi advance hanya dipanggil manual (tombol next) — harus jalan.
   let list = store.queue;
   let i = store.index + 1;
   if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
@@ -303,6 +322,7 @@ export function bindUI() {
   });
 
   audio.playbackRate = store.rate || 1;
+  setInterval(maybeRecoverStall, 1000);
 
   playBtn.addEventListener('click', toggle);
   const rateBtn = document.getElementById('rateBtn');
