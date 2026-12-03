@@ -1,6 +1,6 @@
 # Spotifree — Desktop (Windows)
 
-v1.4.2
+v1.4.3
 
 Player musik desktop Windows yang **disokong YouTube Music** — tanpa login, tanpa iklan,
 langsung dari katalog YouTube Music. UI bergaya **liquid glass**: panel frosted transparan

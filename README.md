@@ -13,7 +13,7 @@ ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
                     UI liquid glass ala Spotify, build installer Windows
 ```
 
-## Fitur utama (ytmusic-desktop v1.4.2)
+## Fitur utama (ytmusic-desktop v1.4.3)
 
 - Setutar/mencari YouTube Music tanpa login (youtubei.js), auto-advance radio.
 - **E**alan (Tema)** setiap boot: hitam + hijau `#1db954`, glass on — tampilan konsisten ala Spotify.
