@@ -26,6 +26,7 @@ const { pathToFileURL } = require('url');
 const { createClient } = require('./lib/ytmusic.js');
 const { importSpotifyPlaylist } = require('./lib/spotifyImport.js');
 const { createDownloader } = require('./lib/downloader.js');
+const { createStreamFileServer } = require('./lib/streamfile.js');
 
 const userData = app.getPath('userData');
 const yt = createClient(path.join(userData, 'youtubei-cache'));
@@ -33,6 +34,19 @@ const downloader = createDownloader({
   baseDir: userData,
   getStream: (videoId) => yt.getAudio(videoId),
 });
+
+// Cadangan full-durasi via yt-dlp: unduh berkas penuh sekali, layani dari file.
+const ffServer = createStreamFileServer({
+  getYtDlp: () => downloader.findYtDlp(),
+  cacheDir: path.join(userData, 'stream-cache'),
+});
+const streamFilesInFlight = new Map(); // videoId -> Promise<string|null>
+function resolveStreamFile(videoId) {
+  if (!streamFilesInFlight.has(videoId)) {
+    streamFilesInFlight.set(videoId, ffServer.ensureFile(videoId).catch(() => null));
+  }
+  return streamFilesInFlight.get(videoId);
+}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'spotdl', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } },
@@ -89,6 +103,8 @@ ipcMain.handle('stream', async (_e, videoId, opts) => {
       entry = { ...(await yt.getAudio(videoId)), at: Date.now() };
       addStreamUrl(videoId, entry);
     }
+    // siapkan cadangan file penuh di latar (tidak memblokir IPC).
+    resolveStreamFile(videoId).catch(() => {});
     return { ok: true, ...entry, url: `http://127.0.0.1:${relayPort}/f/${videoId}` };
   } catch (e) {
     try { fs.appendFileSync(path.join(userData, 'stream-error.log'), `[${new Date().toISOString()}] ${videoId}\n${e?.stack || e}\n\n`); } catch {}
@@ -186,6 +202,17 @@ function startRelay() {
         return res.end(buf);
       }
       const videoId = decodeURIComponent(m[1]);
+
+      // Cadangan full-durasi: jika file yt-dlp tersedia (atau dapat dibuat dalam
+      // batas waktu), layani byte-range dari file — jamin lagu tuntas.
+      try {
+        const fp = await Promise.race([
+          resolveStreamFile(videoId),
+          new Promise((r) => setTimeout(() => r(null), 20000)),
+        ]);
+        if (fp && fs.existsSync(fp) && ffServer.serve(res, videoId, req.headers['range'])) return;
+      } catch {}
+
       const entry = streamUrlCache.get(videoId);
       if (!entry) { res.writeHead(404); return res.end('no stream cached'); }
 
