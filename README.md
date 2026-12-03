@@ -30,6 +30,7 @@ ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
 - Relay audio menangani upstream yang mengabaikan `Range` (200 penuh) → di-buffer & dilayani benar.
 - Retry jendela kecil saat upstream menolak range lebar; kegagalan fallback tidak merusak cache track.
 - Pemutar me-retry sekali dengan resolve segar sebelum skip (tahan URL basi/transien).
+- Retry memakai `{force:true}` — cache URL dibuang & di-resolve ulang, bukan memakai URL mati yang sama.
 
 ## Jalankan web (dev)
 
