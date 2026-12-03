@@ -14,7 +14,7 @@
 
 - HTML files: `desktop_repo/index.html`, `index.html`
 - CSS files: `css/style.css`
-- Scripts: `desktop/main.js`, `js/app.js`, `js/audio.js`, `js/data.js`, `ytmusic-desktop/main.js`, `ytmusic-desktop/preload.js`, `ytmusic-desktop/smoke-e2e.js`, `ytmusic-desktop/smoke-stream.js`, `ytmusic-desktop/smoke-yt.js`
+- Scripts: `desktop/main.js`, `js/app.js`, `js/audio.js`, `js/data.js`, `js/history.js`, `js/radio.js`, `ytmusic-desktop/main.js`, `ytmusic-desktop/preload.js`, `ytmusic-desktop/smoke-e2e.js`, `ytmusic-desktop/smoke-stream.js`, `ytmusic-desktop/smoke-yt.js`
 
 ## Source entry points
 

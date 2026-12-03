@@ -32,6 +32,14 @@
           <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.2l3.9 1.3-1.3 3.9-3.9-1.3z"/></svg>
           <span>Koleksi</span>
         </a>
+        <a href="#/stats" class="nav-item" data-route="stats">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M5 20h14v2H5zM6 16h3v4H6zM11 10h3v10h-3zM16 4h3v16h-3z"/></svg>
+          <span>Statistik</span>
+        </a>
+        <a href="#/wrapped" class="nav-item" data-route="wrapped">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4L7.5 16.8l.9-5L4.8 8.3l5-.7z"/></svg>
+          <span>Wrapped</span>
+        </a>
       </nav>
       <div class="rail-foot">
         <a class="nav-item dl-link" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest" target="_blank" rel="noopener">
@@ -84,11 +92,48 @@
           <span class="pb-time" id="durTime">0:00</span>
         </div>
       </div>
+      <div class="pb-supp">
+        <button type="button" class="supp-btn" id="queueBtn" aria-label="Antrean">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h10v2H4z"/></svg>
+        </button>
+        <button type="button" class="supp-btn" id="sleepBtn" aria-label="Sleep timer">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+          <span class="sleep-badge" id="sleepBadge"></span>
+        </button>
+        <button type="button" class="supp-btn" id="lyricsBtn" aria-label="Lirik">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M5 4h14v2H5zM5 9h14v2H5zM5 14h10v2H5z"/></svg>
+        </button>
+      </div>
       <div class="pb-volume">
         <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M3 9v6h4l5 5V4L7 9H3zM16 8a5 5 0 0 1 0 8v-2a3 3 0 0 0 0-4V8z"/></svg>
         <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume">
       </div>
     </footer>
+  </div>
+
+  <div class="drawer" id="queueDrawer" hidden>
+    <div class="drawer-head">
+      <strong>Antrean</strong>
+      <button type="button" class="icon-btn mini" id="qClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="drawer-list" id="qList"></div>
+    <div class="drawer-foot">
+      <button type="button" class="chip chip-btn" id="xfade">Crossfade</button>
+    </div>
+  </div>
+
+  <div class="drawer lyr" id="lyricsPanel" hidden>
+    <div class="drawer-head">
+      <strong>Lirik</strong>
+      <button type="button" class="icon-btn mini" id="lyrClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="lyr-body" id="lyrBody"></div>
+  </div>
+
+  <div class="pl-pop" id="plMenu" hidden>
+    <div class="pl-pop-title">Opsi lagu</div>
+    <div id="plList"></div>
+    <button type="button" class="pl-new" id="plCreate">＋ Buat playlist baru</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

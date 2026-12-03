@@ -1,9 +1,13 @@
 // ============================================================
 // Spotifree - aplikasi utama
 // Router hash, render view, kontrol pemutar, persisten lokal.
+// Fitur: riwayat + statistik, radio, Wrapped, antrean, sleep timer,
+// crossfade, lirik, beranda adaptif waktu.
 // ============================================================
 import { CATALOG, fetchMusicTracks, defaultPlaylistTracks, localTracks, coverStyle, initials, fmtTime, shuffle } from "./data.js";
 import { Player } from "./audio.js";
+import { trackPlay, flushActive, getStats, wrappedData, getTopTrackIds, historyCount, recentTracks } from "./history.js";
+import { playRadio, newReleases } from "./radio.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,7 +19,6 @@ function cacheTracks(list) { list.forEach(t => trackCache.set(t.id, t)); return 
 function loadJSON(key, def) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
 }
-// Normalisasi sf_likes: array lama (id string) atau baru (objek track).
 function normalizeLikes(raw) {
   const m = new Map();
   const arr = Array.isArray(raw) ? raw : [];
@@ -36,11 +39,10 @@ const state = {
   playlistTracks: defaultPlaylistTracks(),
 };
 const MAX_LOCAL_TRACKS = 50;
-const localUrls = new Set(); // blob URL hasil createObjectURL → di-revoke saat evicted
+const localUrls = new Set();
 const saveLikes = () => localStorage.setItem("sf_likes", JSON.stringify([...state.likes.values()]));
 const savePlaylists = () => localStorage.setItem("sf_playlists", JSON.stringify(state.userPlaylists));
 
-// Resolusi lagu disukai → objek track lengkap (cache dulu, lalu meta tersimpan).
 function resolveLiked() {
   return [...state.likes.values()]
     .map(meta => trackCache.get(meta.id) || meta)
@@ -52,6 +54,19 @@ const player = new Player();
 player.likeFn = (id) => state.likes.has(id);
 player.onNotify = (msg) => toast(msg);
 player.onChange = renderPlayer;
+// kreditkan detik yang benar-benar terputar sebelum lagu berganti
+player.onTrackEnd = (t, sec) => flushActive(t ? Math.max(0, sec) : 0);
+
+let lastLogId = null;
+function syncHistory() {
+  const t = player.current();
+  if (!t) { flushActive(0); lastLogId = null; return; }
+  if (t.id !== lastLogId) {
+    flushActive(player.getElapsed());
+    trackPlay(t);
+    lastLogId = t.id;
+  }
+}
 
 // ---------- toast ----------
 let toastTimer;
@@ -66,8 +81,6 @@ function toast(msg) {
 // ---------- escape & helper ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// Cover gambar gagal → sembunyikan (biar gradien fallback terlihat). Capture-phase
-// menghindari inline onerror yang diblokir CSP di Electron.
 document.addEventListener("error", (e) => {
   const el = e.target;
   if (el && el.tagName === "IMG") el.style.display = "none";
@@ -77,7 +90,6 @@ function coverHTML(seed, extra = "") {
   return `<div class="cover ${extra}" style="${coverStyle(seed)}">${initials("SF")}</div>`;
 }
 
-// track saat ini utk highlight
 const isCurrent = (id) => player.current() && player.current().id === id;
 
 // ---------- routing ----------
@@ -89,6 +101,8 @@ const routes = {
   playlist: playlistView,
   track: trackView,
   browse: browseView,
+  stats: statsView,
+  wrapped: wrappedView,
 };
 
 function parseRoute() {
@@ -105,11 +119,12 @@ async function render() {
   const view = $("view");
   const fn = routes[base] || homeView;
   const token = ++renderToken;
+  closePlMenu();
   view.innerHTML = `<div class="spin" role="status" aria-label="Memuat"></div>`;
   syncNav(base);
   try {
     const html = await fn(param);
-    if (token !== renderToken) return; // sudah ada render baru
+    if (token !== renderToken) return;
     view.innerHTML = html || emptyState("Tidak ada konten");
   } catch (e) {
     if (token !== renderToken) return;
@@ -126,9 +141,14 @@ function syncNav(base) {
 }
 
 // ---------- render tracklist ----------
-function tracklistHTML(tracks, ctxAction) {
+function tracklistHTML(tracks, ctxAction, opts = {}) {
   return `<div class="tracklist" role="listbox" aria-label="Daftar lagu">` +
     tracks.map((t, i) => {
+      const rm = opts.showRemove
+        ? `<button type="button" class="icon-btn mini" data-action="rm-from-pl" data-id="${esc(t.id)}" aria-label="Hapus dari playlist">
+             <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M6 6h12v2H6zM9 4h6v2H9zM8 9h2v8H8zM14 9h2v8h-2z"/></svg>
+           </button>`
+        : "";
       return `<div class="track ${isCurrent(t.id) ? "play" : ""}" role="option" tabindex="0" data-action="${ctxAction}" data-index="${i}">
         <span class="track-num">${i + 1}</span>
         <div class="track-info">
@@ -138,6 +158,13 @@ function tracklistHTML(tracks, ctxAction) {
         <button type="button" class="icon-btn like-inline ${state.likes.has(t.id) ? "liked" : ""}" data-action="like" data-id="${esc(t.id)}" aria-label="${state.likes.has(t.id) ? "Batal sukai" : "Sukai"}">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 21s-7.5-4.8-10-8.5C.5 9.6 1.9 6 5 6c2 0 3.4 1.2 4 2.4C9.6 7.2 11 6 13 6c3.1 0 4.5 3.6 3 6.5C18.5 16.2 12 21 12 21z"/></svg>
         </button>
+        <button type="button" class="icon-btn mini" data-action="add-pl" data-id="${esc(t.id)}" aria-label="Tambah ke playlist">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" class="icon-btn mini" data-action="radio" data-index="${i}" aria-label="Putar radio lagu ini">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M3 3l12 9-12 9V3zm13 0h3v18h-3V3z"/></svg>
+        </button>
+        ${rm}
         <span class="track-dur">${fmtTime(t.dur || 0)}</span>
       </div>`;
     }).join("") + `</div>`;
@@ -151,19 +178,57 @@ function coverImg(t, extra = "") {
   return `<div class="cover ${extra}" style="${grad}">${img}</div>`;
 }
 
-// ---------- views ----------
+// ---------- beranda adaptif waktu + "dibuat untukmu" ----------
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 11) return { label: "Selamat pagi", sub: "Suguhan untuk memulai hari." };
+  if (h < 18) return { label: "Selamat siang", sub: "Isi jeda siangmu." };
+  return { label: "Selamat malam", sub: "Santai menuju akhir hari." };
+}
+
+function madeForYouTracks() {
+  const ids = getTopTrackIds(30 * 86400000, 12);
+  const out = [];
+  for (const id of ids) {
+    const t = trackCache.get(id) || state.likes.get(id);
+    if (t && !out.some(x => x.id === id)) out.push(t);
+  }
+  for (const t of resolveLiked()) {
+    if (!out.some(x => x.id === t.id)) out.push(t);
+    if (out.length >= 6) break;
+  }
+  if (out.length < 6) out.push(...cacheTracks(localTracks("")).slice(0, 6 - out.length));
+  return out.slice(0, 6);
+}
+
 async function homeView() {
-  // cache dulu agar card #/track/{id} bisa di-resolve di trackView.
   const [chill, newRel] = await Promise.all([fetchMusicTracks("chill"), fetchMusicTracks("new releases")]);
   let recentTracks = cacheTracks(chill);
-  if (!recentTracks.length) recentTracks = cacheTracks(localTracks("")); // offline → katalog lokal
+  if (!recentTracks.length) recentTracks = cacheTracks(localTracks(""));
   const madePlaylists = CATALOG.playlists;
   let releases = cacheTracks(newRel);
   if (!releases.length) releases = cacheTracks(shuffle(localTracks("")));
+  // coba feed Rilisan Baru yang lebih kaya; jika gagal pakai hasil awal
+  try {
+    const nr = cacheTracks(await newReleases());
+    if (nr.length) releases = nr;
+  } catch {}
+
+  const g = greeting();
+  const made = madeForYouTracks();
+  const showMade = historyCount() > 0 || made.length > 0;
+  const played = recentTracks(6).map(e => trackCache.get(e.id)).filter(Boolean);
 
   return `
     <div class="page-head">
-      <h1>Selamat datang</h1>
+      <h1>${g.label}</h1>
+      <div class="home-chips">
+        <a class="chip" href="#/browse/chill">Chill</a>
+        <a class="chip" href="#/browse/pop">Pop</a>
+        <a class="chip" href="#/browse/rock">Rock</a>
+        <a class="chip" href="#/stats">Statistik</a>
+        <a class="chip" href="#/wrapped">Wrapped</a>
+      </div>
       <a class="dl-banner" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest" target="_blank" rel="noopener">
         <span class="dl-banner-ic">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 3v9m0 0l-4-4m4 4l4-4M6 15v3h12v-3"/></svg>
@@ -175,12 +240,24 @@ async function homeView() {
         <span class="dl-banner-btn">Unduh</span>
       </a>
     </div>
+    ${played.length ? section("Baru Diputar", `<div class="grid wide">${played.map(t => {
+      return `<a class="card" href="#/track/${esc(t.id)}">
+        <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>
+        <div class="card-title">${esc(t.title)}</div>
+        <div class="card-sub">${esc(t.artist)}</div></a>`;
+    }).join("")}</div>`) : ""}
     ${section("Baru Dilihat", `<div class="grid wide">${recentTracks.slice(0, 6).map(t => {
       return `<a class="card" href="#/track/${esc(t.id)}">
         <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>
         <div class="card-title">${esc(t.title)}</div>
         <div class="card-sub">${esc(t.artist)}</div></a>`;
     }).join("")}</div>`)}
+    ${showMade ? section("Dibuat untukmu (Dengarkanmu)", `<div class="grid wide">${made.map(t => {
+      return `<a class="card" href="#/track/${esc(t.id)}">
+        <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>
+        <div class="card-title">${esc(t.title)}</div>
+        <div class="card-sub">${esc(t.artist)}</div></a>`;
+    }).join("")}</div>`) : ""}
     ${section("Dibuat untukmu", `<div class="grid">${madePlaylists.map(p => `
       <a class="card" href="#/playlist/${p.id}">
         <div class="cover" style="${coverStyle(p.coverSeed)}">${initials(p.title)}</div>
@@ -191,7 +268,9 @@ async function homeView() {
         <div class="cover" style="${coverStyle(i + 90)}">${initials(c.title)}</div>
         <div class="card-title">${esc(c.title)}</div>
         <div class="card-sub">${esc(c.desc)}</div></a>`).join("")}</div>`)}
-    ${section("Rilisan Terbaru", `<div class="grid">${releases.slice(0, 6).map(al => {
+    ${section("Rilisan Terbaru", `
+      <div class="section-side"><button type="button" class="icon-btn mini" data-action="refresh-releases" aria-label="Muat ulang rilis"><svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M17.65 6.35A8 8 0 1 0 19.7 13h-2.1a6 6 0 1 1-1.4-5.4L13 11h7V4l-2.35 2.35z"/></svg></button></div>
+      <div class="grid">${releases.slice(0, 6).map(al => {
       return `<a class="card" href="#/track/${esc(al.id)}"><div class="cover" style="${coverStyle(al.seed)}">${al.cover ? `<img src="${esc(al.cover)}" alt="${esc(al.title)}">` : initials("SF")}</div><div class="card-title">${esc(al.title)}</div><div class="card-sub">${esc(al.artist)}</div></a>`;
     }).join("")}</div>`)}
   `;
@@ -220,7 +299,6 @@ async function browseView(catId) {
   const title = cat ? cat.title : "Jelajahi";
   const query = cat ? cat.title.toLowerCase() : "popular";
   let tracks = cacheTracks(await fetchMusicTracks(query));
-  // fallback offline: kalau kategori tak punya track, tampilkan semua katalog lokal
   if (!tracks.length) tracks = cacheTracks(localTracks(""));
   state.browseTracks = tracks;
 
@@ -234,10 +312,15 @@ function libraryView() {
   const likedTracks = resolveLiked();
   const pls = [
     ...CATALOG.playlists.map(p => ({ ...p, system: true })),
-    ...state.userPlaylists.filter(p => p && p.id), // skip entri korup dari localStorage
+    ...state.userPlaylists.filter(p => p && p.id),
   ];
   return `
-    <div class="page-head"><h1>Koleksi</h1></div>
+    <div class="page-head">
+      <div class="head-row">
+        <h1>Koleksi</h1>
+        <button type="button" class="btn-ghost" data-action="create-pl">＋ Buat playlist</button>
+      </div>
+    </div>
     <div class="grid">
       <a class="card" href="#/playlist/liked">
         <div class="cover" style="background:linear-gradient(135deg,#3a3f6e,#1f2237)">♥</div>
@@ -274,7 +357,12 @@ function playlistView(id) {
     const pl = state.userPlaylists.find(p => p.id === id);
     if (!pl) return emptyState("Playlist tidak ditemukan");
     const tracks = pl.trackIds.map(x => trackCache.get(x)).filter(Boolean);
-    return detailPage({ kind: "Playlist", title: pl.title, sub: pl.desc || `${tracks.length} lagu`, tracks });
+    return detailPage({
+      kind: "Playlist", title: pl.title, sub: pl.desc || `${tracks.length} lagu`, tracks,
+      coverSeed: Number(id.slice(-4)) % 360 || 1,
+      extraControls: `<button type="button" class="btn-ghost" data-action="del-pl">Hapus playlist</button>`,
+      showRemove: true,
+    });
   }
   const pl = CATALOG.playlists.find(p => p.id === id);
   if (!pl) return emptyState("Playlist tidak ditemukan");
@@ -289,10 +377,11 @@ function trackView(id) {
 }
 
 function detailPage(opt) {
-  const { kind, title, sub, tracks, coverSeed, coverGrad } = opt;
+  const { kind, title, sub, tracks, coverSeed, coverGrad, extraControls, showRemove } = opt;
   const cover = coverGrad
     ? `<div class="cover" style="background:${coverGrad}">${initials(title)}</div>`
     : `${coverHTML(coverSeed, "")}`;
+  const seedTrack = tracks[0];
   return `
     <div class="detail">
       ${cover}
@@ -304,10 +393,12 @@ function detailPage(opt) {
           <button type="button" class="play-btn" data-action="play-context" data-ctx="context" aria-label="Putar semua">
             <svg aria-hidden="true" viewBox="0 0 24 24" class="ic play-ic"><path d="M8 5v14l11-7z"/></svg>
           </button>
+          ${seedTrack ? `<button type="button" class="btn-ghost" data-action="radio" data-index="0" aria-label="Putar radio">Radio</button>` : ""}
+          ${extraControls || ""}
         </div>
       </div>
     </div>
-    ${tracklistHTML(tracks, "context")}
+    ${tracklistHTML(tracks, "context", { showRemove })}
     ${!tracks.length ? emptyState("Belum ada lagu di sini") : ""}
   `;
 }
@@ -316,9 +407,61 @@ function emptyState(msg) {
   return `<div class="placeholder"><p>${esc(msg)}</p></div>`;
 }
 
+// ---------- statistik ----------
+function statRow(list, playable) {
+  if (!list.length) return emptyState("Belum ada data. Putar beberapa lagu dulu.");
+  return `<ol class="stat-list">` + list.map((x, i) => {
+    const t = playable ? (trackCache.get(x.id) || null) : null;
+    const left = t
+      ? `<button type="button" class="stat-play" data-action="play-track" data-id="${esc(x.id)}" aria-label="Putar"><svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M8 5v14l11-7z"/></svg></button>`
+      : `<span class="stat-rank">${i + 1}</span>`;
+    const sub = x.artist || `${x.plays}× diputar`;
+    return `<li class="stat-row">${left}<div class="stat-info"><div class="stat-title">${esc(x.title || x.name)}</div><div class="stat-sub">${esc(sub)}</div></div><span class="stat-val">${x.plays}×</span></li>`;
+  }).join("") + `</ol>`;
+}
+
+async function statsView() {
+  const d30 = getStats(30 * 86400000);
+  const all = getStats();
+  const fmtMin = (s) => `${Math.max(1, Math.round(s / 60))} mnt`;
+  const rows = (s) => s.topTracks.map(t => ({ id: "", title: t.title, artist: t.artist, plays: t.plays }));
+  return `
+    <div class="page-head"><h1>Statistik</h1><p class="detail-sub">Berdasarkan riwayat putar di perangkat ini.</p></div>
+    <div class="stat-cards">
+      <div class="stat-card"><div class="sc-num">${fmtMin(d30.seconds)}</div><div class="sc-lbl">Menit · 30 hari</div></div>
+      <div class="stat-card"><div class="sc-num">${fmtMin(all.seconds)}</div><div class="sc-lbl">Menit · semua waktu</div></div>
+      <div class="stat-card"><div class="sc-num">${all.plays}</div><div class="sc-lbl">Total putar</div></div>
+      <div class="stat-card"><div class="sc-num">${d30.topArtists.length ? d30.topArtists[0].name : "—"}</div><div class="sc-lbl">Artis teratas</div></div>
+    </div>
+    ${section("Top Artis", statRow(d30.topArtists, false))}
+    ${section("Top Lagu · 30 hari", statRow(rows(d30), true))}
+  `;
+}
+
+// ---------- Wrapped ----------
+async function wrappedView() {
+  const w = wrappedData(new Date().getFullYear());
+  const fmtMin = (s) => `${Math.max(1, Math.round(s / 60))}`;
+  return `
+    <div class="page-head"><h1>Spotifree Wrapped</h1><p class="detail-sub">Ringkasan tahun ${w.year}.</p></div>
+    <div class="wrapped-hero">
+      <div class="wp-ic">🎧</div>
+      <div class="wp-num">${fmtMin(w.seconds)}</div>
+      <div class="wp-lbl">menit diputar di ${w.year}</div>
+      <button type="button" class="btn-ghost" data-action="share-wrapped">Salin ringkasan</button>
+    </div>
+    ${section("Top Artis", statRow(w.topArtists, false))}
+    ${section("Top Lagu", statRow(w.topTracks.map(t => ({ id: "", title: t.title, artist: t.artist, plays: t.plays })), true))}
+    <div class="stat-cards">
+      <div class="stat-card"><div class="sc-num">${w.total}</div><div class="sc-lbl">Lagu diputar</div></div>
+      <div class="stat-card"><div class="sc-num">${w.secPerPlay}s</div><div class="sc-lbl">Rata-rata per putar</div></div>
+    </div>
+  `;
+}
+
 // ---------- pencarian (API) ----------
 let searchTimer;
-let searchToken = 0; // token anti-race: hasil basi tidak menimpa hasil terbaru
+let searchToken = 0;
 function doSearch(q) {
   const box = $("searchResults");
   if (!box) return;
@@ -333,9 +476,9 @@ function doSearch(q) {
   const myToken = ++searchToken;
   searchTimer = setTimeout(async () => {
     const tracks = cacheTracks(await fetchMusicTracks(s));
-    if (myToken !== searchToken) return; // sudah ada pencarian lebih baru
+    if (myToken !== searchToken) return;
     state.searchResults = tracks;
-    if (!$("searchResults")) return; // sudah pindah view
+    if (!$("searchResults")) return;
     $("searchResults").innerHTML = tracks.length
       ? section("Hasil Pencarian", tracklistHTML(tracks, "search"))
       : emptyState(`Tidak ada hasil untuk "${q}". Coba kata lain.`);
@@ -343,18 +486,46 @@ function doSearch(q) {
 }
 document.addEventListener("input", (e) => { if (e.target.id === "q") doSearch(e.target.value); });
 
+// ---------- radio ----------
+async function startRadio(track) {
+  const list = await playRadio(track);
+  player.setQueue(list.map(t => ({ ...t })), 0, true);
+  toast("Radio dimulai dari " + track.title);
+}
+
 // ---------- event delegation: view ----------
 $("view").addEventListener("click", (e) => {
   const target = e.target.closest("[data-action]");
   if (!target) return;
-  if (target.dataset.action === "like") {
-    toggleLike(target.dataset.id, target);
+  const a = target.dataset.action;
+  if (a === "like") { toggleLike(target.dataset.id, target); return; }
+  if (a === "radio") {
+    const t = contextTracks()[Number(target.dataset.index || 0)];
+    if (t) startRadio(t);
+    return;
+  }
+  if (a === "play-track") { const t = trackCache.get(target.dataset.id); if (t) player.setQueue([{ ...t }], 0, true); return; }
+  if (a === "refresh-releases") { render(); return; }
+  if (a === "share-wrapped") {
+    const w = wrappedData(new Date().getFullYear());
+    const txt = `Spotifree Wrapped ${w.year}: ${w.plays} putar, ${Math.max(1, Math.round(w.seconds / 60))} menit. Artis teratas: ${w.topArtists[0] ? w.topArtists[0].name : "—"}.`;
+    navigator.clipboard.writeText(txt).then(() => toast("Ringkasan disalin")).catch(() => toast(txt));
+    return;
+  }
+  if (a === "create-pl") {
+    const name = prompt("Nama playlist baru:");
+    if (name && name.trim()) { const pl = createPlaylist(name.trim()); location.hash = "#/playlist/" + pl.id; }
+    return;
+  }
+  if (a === "add-pl") { openPlMenu(target.dataset.id, target); suppressClose = true; return; }
+  if (a === "rm-from-pl") { removeFromPlaylist(parseRoute().param, target.dataset.id); render(); return; }
+  if (a === "del-pl") {
+    if (confirm("Hapus playlist ini?")) { deletePlaylist(parseRoute().param); location.hash = "#/library"; }
     return;
   }
   playContextTrackList(Number(target.dataset.index || 0));
 });
 
-// keyboard: Enter/Space pada baris lagu / tombol like
 $("view").addEventListener("keydown", (e) => {
   const isEnter = e.key === "Enter";
   const isSpace = e.key === " " && document.activeElement === e.target;
@@ -362,7 +533,10 @@ $("view").addEventListener("keydown", (e) => {
   const t = e.target.closest("[data-action]");
   if (!t) return;
   e.preventDefault();
-  if (t.dataset.action === "like") { toggleLike(t.dataset.id, t); return; }
+  const a = t.dataset.action;
+  if (a === "like") { toggleLike(t.dataset.id, t); return; }
+  if (a === "radio") { const tr = contextTracks()[Number(t.dataset.index || 0)]; if (tr) startRadio(tr); return; }
+  if (a === "play-track") { const tr = trackCache.get(t.dataset.id); if (tr) player.setQueue([{ ...tr }], 0, true); return; }
   playContextTrackList(Number(t.dataset.index || 0));
 });
 
@@ -412,9 +586,87 @@ function toggleLike(id, btn) {
   renderPlayer();
 }
 
+// ---------- manajemen playlist pengguna ----------
+function createPlaylist(title) {
+  const pl = { id: "u_" + Date.now(), title, desc: "", trackIds: [] };
+  state.userPlaylists.push(pl);
+  savePlaylists();
+  return pl;
+}
+function addToPlaylist(plId, trackId) {
+  const pl = state.userPlaylists.find(p => p.id === plId);
+  if (!pl) { toast("Playlist tidak ditemukan"); return; }
+  if (pl.trackIds.includes(trackId)) { toast("Lagu sudah ada di playlist ini"); return; }
+  pl.trackIds.push(trackId);
+  savePlaylists();
+  toast("Ditambahkan ke " + pl.title);
+}
+function playNext(trackId) {
+  const t = trackCache.get(trackId) || state.likes.get(trackId);
+  if (!t) { toast("Lagu tidak dapat diputar"); return; }
+  const pos = player.index < 0 ? 0 : player.index + 1;
+  player.queue.splice(pos, 0, { ...t });
+  player._emit();
+  toast("Masuk antrean berikutnya");
+}
+function removeFromPlaylist(plId, trackId) {
+  const pl = state.userPlaylists.find(p => p.id === plId);
+  if (!pl) return;
+  pl.trackIds = pl.trackIds.filter(x => x !== trackId);
+  savePlaylists();
+}
+function deletePlaylist(plId) {
+  const i = state.userPlaylists.findIndex(p => p.id === plId);
+  if (i < 0) return;
+  state.userPlaylists.splice(i, 1);
+  savePlaylists();
+}
+
+// ---------- popover: tambah ke playlist ----------
+let plTargetId = null;
+let suppressClose = false;
+function openPlMenu(trackId, anchor) {
+  plTargetId = trackId;
+  const listEl = $("plList");
+  listEl.innerHTML = `
+    <button type="button" class="pl-item act" data-act="play-next">
+      <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M4 5v14l9-7zM14 5v14h3V5z"/></svg>
+      Putar berikutnya
+    </button>
+    ${state.userPlaylists.length
+      ? state.userPlaylists.map(p => `<button type="button" class="pl-item" data-pl="${esc(p.id)}">${esc(p.title)}</button>`).join("")
+      : `<div class="pl-empty">Belum ada playlist.</div>`}`;
+  const m = $("plMenu");
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const left = Math.min(r.left, window.innerWidth - 210);
+  m.style.top = (r.bottom + 6) + "px";
+  m.style.left = Math.max(8, left) + "px";
+}
+function closePlMenu() { $("plMenu").hidden = true; plTargetId = null; }
+document.addEventListener("click", (e) => {
+  if (suppressClose) { suppressClose = false; return; }
+  const m = $("plMenu");
+  if (!m || m.hidden) return;
+  if (!m.contains(e.target)) { closePlMenu(); return; }
+  const act = e.target.closest("[data-act]");
+  if (act && act.dataset.act === "play-next") { playNext(plTargetId); closePlMenu(); return; }
+  const item = e.target.closest("[data-pl]");
+  if (item) { addToPlaylist(item.dataset.pl, plTargetId); closePlMenu(); return; }
+  if (e.target.id === "plCreate") {
+    const name = prompt("Nama playlist baru:");
+    if (name && name.trim()) {
+      const pl = createPlaylist(name.trim());
+      addToPlaylist(pl.id, plTargetId);
+    }
+    closePlMenu();
+  }
+});
+
 // ---------- player UI ----------
-let seekDragging = false; // jangan timpa slider saat pengguna menyeret
+let seekDragging = false;
 function renderPlayer() {
+  syncHistory();
   const t = player.current();
   $("pbTitle").textContent = t ? t.title : "Belum ada lagu";
   $("pbArtist").textContent = t ? (t.artist || "") : "";
@@ -438,6 +690,8 @@ function renderPlayer() {
     player.repeat === "off" ? "Ulangi" : player.repeat === "all" ? "Ulangi semua (aktif)" : "Ulangi satu (aktif)");
   $("likeBtn").classList.toggle("liked", t ? state.likes.has(t.id) : false);
   $("vol").value = Math.round(player.volume * 100);
+  updateSleepUI();
+  renderQueue();
 }
 
 // ---------- kontrol player (DOM) ----------
@@ -455,7 +709,6 @@ $("seek").addEventListener("input", (e) => player.seekFrac(e.target.value / Numb
 document.addEventListener("pointerup", () => { seekDragging = false; });
 $("vol").addEventListener("input", (e) => player.setVolume(e.target.value / 100));
 
-// spasi utk play/pause (kecuali di input)
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Space") return;
   const ae = document.activeElement;
@@ -466,6 +719,110 @@ document.addEventListener("keydown", (e) => {
   player.toggle();
 });
 
+// ---------- antrean / drawer ----------
+const drawer = $("queueDrawer");
+function renderQueue() {
+  if (!drawer || drawer.hidden) return;
+  const listEl = $("qList");
+  if (!listEl) return;
+  const q = player.getQueue();
+  const cur = player.index;
+  if (!q.length) { listEl.innerHTML = `<div class="placeholder"><p>Antrean kosong.</p></div>`; return; }
+  listEl.innerHTML = q.map((t, i) => `
+    <div class="q-row ${i === cur ? "cur" : ""}">
+      <span class="q-num">${i === cur ? "▶" : i + 1}</span>
+      <div class="q-info"><div class="q-title">${esc(t.title)}</div><div class="q-artist">${esc(t.artist || "")}</div></div>
+      <button type="button" class="icon-btn mini" data-qa="jump" data-i="${i}" aria-label="Putar dari sini"><svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M8 5v14l11-7z"/></svg></button>
+      <button type="button" class="icon-btn mini" data-qa="remove" data-i="${i}" aria-label="Hapus dari antrean"><svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M6 6h12v2H6zM9 4h6v2H9zM8 9h2v8H8zM14 9h2v8h-2z"/></svg></button>
+    </div>`).join("");
+  $("xfade").classList.toggle("liked", player.crossfade);
+}
+
+$("queueBtn").addEventListener("click", () => {
+  drawer.hidden = !drawer.hidden;
+  if (!drawer.hidden) renderQueue();
+});
+$("qClose").addEventListener("click", () => { drawer.hidden = true; });
+drawer.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-qa]");
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.qa === "jump") player.jumpTo(i);
+  else player.removeTrack(i);
+  renderQueue();
+});
+$("xfade").addEventListener("click", () => {
+  player.toggleCrossfade();
+  $("xfade").classList.toggle("liked", player.crossfade);
+  toast(player.crossfade ? "Crossfade aktif" : "Crossfade nonaktif");
+});
+
+// ---------- sleep timer ----------
+function updateSleepUI() {
+  const btn = $("sleepBtn");
+  const badge = $("sleepBadge");
+  if (!btn || !badge) return;
+  if (player.sleepRemain > 0) {
+    btn.classList.add("liked");
+    const m = Math.ceil(player.sleepRemain / 60);
+    badge.textContent = m;
+    btn.setAttribute("aria-label", `Tidur otomatis aktif · ${m} mnt tersisa`);
+  } else {
+    btn.classList.remove("liked");
+    badge.textContent = "";
+    btn.setAttribute("aria-label", "Sleep timer");
+  }
+}
+let sleepPreset = 15;
+$("sleepBtn").addEventListener("click", () => {
+  if (player.sleepRemain > 0) { player.clearSleepTimer(); toast("Sleep timer dimatikan"); return; }
+  player.setSleepTimer(sleepPreset);
+  toast(`Sleep timer ${sleepPreset} menit`);
+  sleepPreset = sleepPreset === 15 ? 30 : sleepPreset === 30 ? 60 : 15;
+});
+
+// ---------- lirik ----------
+const lyrPanel = $("lyricsPanel");
+let lyrTimer = null;
+$("lyricsBtn").addEventListener("click", async () => {
+  const willOpen = lyrPanel.hidden;
+  lyrPanel.hidden = !willOpen;
+  if (!willOpen) { clearInterval(lyrTimer); return; }
+  const t = player.current();
+  if (!t) { $("lyrBody").innerHTML = `<p>Belum ada lagu diputar.</p>`; return; }
+  $("lyrBody").innerHTML = `<div class="spin" role="status" aria-label="Mencari lirik"></div>`;
+  const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(t.artist || "")}&track_name=${encodeURIComponent(t.title)}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("status " + res.status);
+    const d = await res.json();
+    if (d && d.syncedLyrics) {
+      const lines = parseLrc(d.syncedLyrics);
+      $("lyrBody").innerHTML = lines.map((l, i) => `<p class="lyr-line" data-i="${i}" data-t="${l.t}">${esc(l.text || " ")}</p>`).join("");
+      clearInterval(lyrTimer);
+      const sync = () => {
+        const el = player.getElapsed() * 1000;
+        document.querySelectorAll(".lyr-line").forEach(p => p.classList.toggle("active", el >= Number(p.dataset.t) && el < Number(p.dataset.t) + 6000));
+      };
+      sync();
+      lyrTimer = setInterval(sync, 500);
+    } else {
+      $("lyrBody").innerHTML = `<p>Lirik tidak ditemukan untuk lagu ini.</p>`;
+    }
+  } catch (e) {
+    $("lyrBody").innerHTML = `<p>Gagal memuat lirik. Cek koneksi internet.</p>`;
+  }
+});
+$("lyrClose").addEventListener("click", () => { lyrPanel.hidden = true; clearInterval(lyrTimer); });
+function parseLrc(src) {
+  return src.split("\n").map(line => {
+    const m = line.match(/\[(\d+):(\d+)(?:\.(\d+))?\]\s*(.*)/);
+    if (!m) return null;
+    const t = Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number(m[3] || "0") * 10;
+    return { t, text: m[4] };
+  }).filter(Boolean);
+}
+
 // ---------- tambah musik lokal ----------
 $("addLocalBtn").addEventListener("click", () => $("fileInput").click());
 $("fileInput").addEventListener("change", (e) => {
@@ -475,7 +832,6 @@ $("fileInput").addEventListener("change", (e) => {
     while (state.localTracks.length >= MAX_LOCAL_TRACKS) {
       const evicted = state.localTracks.shift();
       if (evicted && localUrls.has(evicted.src)) {
-        // jangan revoke blob yang masih diputar/di-antrian (bikin freeze)
         const inUse = player.current()?.src === evicted.src || player.queue.some((q) => q.src === evicted.src);
         if (!inUse) { localUrls.delete(evicted.src); URL.revokeObjectURL(evicted.src); }
       }
@@ -498,7 +854,6 @@ $("fileInput").addEventListener("change", (e) => {
 
 // ---------- inisialisasi ----------
 window.addEventListener("hashchange", render);
-// module di akhir body selalu dieksekusi sebelum event load → cukup satu init.
 window.addEventListener("load", () => {
   render();
   renderPlayer();

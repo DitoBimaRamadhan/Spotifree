@@ -88,6 +88,7 @@ export async function fetchITunesTracks(query = "pop") {
       cover: t.artworkUrl100 ? t.artworkUrl100.replace("100x100", "300x300") : "",
       seed: Number(t.trackId) || 1,
       provider: "iTunes",
+      releaseDate: t.releaseDate || "",
     }));
   } catch (e) {
     console.error("iTunes fetch error:", e);
@@ -108,9 +109,15 @@ export async function fetchMusicTracks(query = "popular") {
 export const CATALOG = {
   categories: [
     { id: "chill", title: "Chill", desc: "Santai sejenak" },
+    { id: "pop", title: "Pop", desc: "Lagu yang mudah diingat" },
     { id: "rock", title: "Rock", desc: "Energi maksimal" },
     { id: "electronic", title: "Electronic", desc: "Beat futuristik" },
+    { id: "hip-hop", title: "Hip-Hop", desc: "Rhyme dan rhythm" },
     { id: "jazz", title: "Jazz", desc: "Alunan klasik" },
+    { id: "indie", title: "Indie", desc: "Suara independen" },
+    { id: "classical", title: "Klasik", desc: "Orkestra abadi" },
+    { id: "metal", title: "Metal", desc: "Berat dan keras" },
+    { id: "latin", title: "Latin", desc: "Irama hangat" },
   ],
   playlists: [
     { id: "pl1", title: "Fokus & Tenang", desc: "Untuk berkonsentrasi dan rileks", coverSeed: 1 },

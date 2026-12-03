@@ -190,6 +190,31 @@ export class Player {
     this.likeFn = null; // (track) => boolean, dipanggil untuk update tombol like
     this._audioTimer = 0;
     this.resumePos = null; // {id, sec} posisi jeda agar play resume lanjut
+    // fitur lanjutan: crossfade, sleep timer, manipulasi queue
+    this.crossfade = false;
+    this.fadeMs = 700;   // durasi fade (ms)
+    this._prevTrackId = null; // id lagu sebelum pindah (untuk crossfade)
+    this._sleepIv = null;
+    this.sleepRemain = 0; // sisa detik sleep timer
+    this.onTrackEnd = null; // (track, detik) dipanggil sebelum pindah dari lagu berputar
+    this._loadPrefs();
+  }
+
+  _loadPrefs() {
+    try {
+      const p = JSON.parse(localStorage.getItem("sf_prefs") || "{}");
+      if (typeof p.volume === "number") this.volume = Math.min(1, Math.max(0, p.volume));
+      this.shuffle = !!p.shuffle;
+      if (p.repeat === "off" || p.repeat === "all" || p.repeat === "one") this.repeat = p.repeat;
+      this.crossfade = !!p.crossfade;
+    } catch {}
+  }
+  _savePrefs() {
+    try {
+      localStorage.setItem("sf_prefs", JSON.stringify({
+        volume: this.volume, shuffle: this.shuffle, repeat: this.repeat, crossfade: this.crossfade,
+      }));
+    } catch {}
   }
 
   _ensureCtx() {
@@ -207,15 +232,19 @@ export class Player {
   setQueue(tracks, startIndex = 0, autoplay = true) {
     this.queue = tracks.slice();
     this.resumePos = null;
+    this._prevTrackId = null; // queue baru = transisi bersih
     this.index = startIndex;
     if (autoplay) this.play(true);
     else this._emit();
   }
 
-  play(force = false) {
+  async play(force = false) {
     const track = this.current();
     if (!track) return;
     this._ensureCtx();
+    // crossfade: turunkan volume sumber lama sebelum ganti, naikkan lagi setelah mulai.
+    const wantFade = this.crossfade && this._prevTrackId && this._prevTrackId !== track.id && this.playing;
+    if (wantFade) await this._fadeMaster(0.0001, this.fadeMs / 2);
     this._disposePlayback();
     this.playing = true;
     this._endHandler = () => {
@@ -259,6 +288,7 @@ export class Player {
       this._audioTimer = setInterval(() => this._emit(), 500);
     }
 
+    if (wantFade) setTimeout(() => this._fadeMaster(this.volume, this.fadeMs / 2), 30);
     this._emit();
   }
 
@@ -266,6 +296,65 @@ export class Player {
     if (this._audioTimer) { clearInterval(this._audioTimer); this._audioTimer = 0; }
     if (this.gen) this.gen.stop();
     if (this.audioEl) { this.audioEl.pause(); this.audioEl = null; }
+  }
+
+  // fade gain master secara halus (dipakai crossfade)
+  _fadeMaster(to, ms) {
+    return new Promise((resolve) => {
+      const g = this.master;
+      if (!g || !g.gain) return resolve();
+      const t0 = this.ctx.currentTime;
+      const from = g.gain.value;
+      try {
+        g.gain.cancelScheduledValues(t0);
+        g.gain.setValueAtTime(Math.max(from, 0.0001), t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(to, 0.0001), t0 + ms / 1000);
+      } catch (e) {}
+      setTimeout(resolve, ms);
+    });
+  }
+
+  toggleCrossfade() { this.crossfade = !this.crossfade; this._savePrefs(); return this.crossfade; }
+
+  getQueue() { return this.queue.map((t, i) => ({ ...t, index: i })); }
+
+  jumpTo(i) {
+    if (i < 0 || i >= this.queue.length) return;
+    this.resumePos = null;
+    this._prevTrackId = null;
+    this.index = i;
+    this.play();
+  }
+
+  removeTrack(i) {
+    if (i < 0 || i >= this.queue.length) return;
+    this.queue.splice(i, 1);
+    if (!this.queue.length) { this.pause(); this.index = -1; }
+    else if (i < this.index) this.index--;
+    else if (i === this.index) { this.index = Math.min(i, this.queue.length - 1); this._prevTrackId = null; this.play(); }
+    this._emit();
+  }
+
+  moveTrack(from, to) {
+    if (from < 0 || from >= this.queue.length || to < 0 || to >= this.queue.length) return;
+    const [t] = this.queue.splice(from, 1);
+    this.queue.splice(to, 0, t);
+    this._emit();
+  }
+
+  setSleepTimer(min) {
+    this.clearSleepTimer();
+    if (!min || min <= 0) return;
+    this.sleepRemain = min * 60;
+    this._sleepIv = setInterval(() => {
+      this.sleepRemain--;
+      if (this.sleepRemain <= 0) { this.clearSleepTimer(); this.pause(); }
+    }, 1000);
+  }
+
+  clearSleepTimer() {
+    if (this._sleepIv) { clearInterval(this._sleepIv); this._sleepIv = null; }
+    this.sleepRemain = 0;
   }
 
   toggle() {
@@ -293,6 +382,7 @@ export class Player {
     if (!q.length) return;
     this.resumePos = null;
     if (this.repeat === "one" && this.playing && manual) { this.seekTo(0); this.play(); return; }
+    if (this.playing && this.current() && this.onTrackEnd) this.onTrackEnd(this.current(), this.getElapsed());
     let ni;
     if (this.shuffle) {
       if (q.length === 1) ni = 0;
@@ -305,6 +395,7 @@ export class Player {
       }
     }
     this.index = ni;
+    this._prevTrackId = q[this.index] ? q[this.index].id : null;
     this.play();
   }
 
@@ -312,6 +403,8 @@ export class Player {
     if (!this.queue.length) return;
     this.resumePos = null;
     if (this.getElapsed() > 3) { this.seekTo(0); return; }
+    if (this.playing && this.current() && this.onTrackEnd) this.onTrackEnd(this.current(), this.getElapsed());
+    this._prevTrackId = this.queue[this.index] ? this.queue[this.index].id : null;
     this.index = this.index <= 0 ? this.queue.length - 1 : this.index - 1;
     this.play();
   }
@@ -340,12 +433,14 @@ export class Player {
     this.volume = v;
     if (this.master) this.master.gain.value = v;
     if (this.audioEl) this.audioEl.volume = v;
+    this._savePrefs();
     this._emit();
   }
 
-  toggleShuffle() { this.shuffle = !this.shuffle; this._emit(); }
+  toggleShuffle() { this.shuffle = !this.shuffle; this._savePrefs(); this._emit(); }
   cycleRepeat() {
     this.repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
+    this._savePrefs();
     this._emit();
   }
 
