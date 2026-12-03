@@ -25,6 +25,20 @@ ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
 - **Offline (demo)**: 8 lagu sintesis original bawaan — bisa diputar tanpa internet.
 - Font lokal (Syne + Work Sans) — tanpa CDN.
 
+## Fitur web app (v1.5.0)
+
+- Pemutar lengkap: putar/jeda, next/prev, acak, ulang (semua/satu), seek waktu, volume.
+  Antrean (drawer): lihat, lompat, hapus satu per satu.
+- Radio dari satu lagu (artis → album → katalog). Feed "Rilisan Baru" disortir tanggal rilis.
+  Jelajah 10 genre.
+- Lirik sinkron (LRCLIB), sleep timer preset (15/30/60 mnt), crossfade antar lagu.
+- Playlist pengguna: buat, tambah lagu, "putar berikutnya", hapus lagu, hapus playlist; sukai lagu;
+  musik lokal offline (hingga 50 file).
+- Beranda adaptif waktu (pagi/siang/malam), seksi "Baru Diputar" & "Dibuat untukmu" dari riwayat.
+  Statistik (menit, top artis/lagu) dan "Spotifree Wrapped" tahunan.
+- Persistensi preferensi player (volume/acak/ulang/crossfade) di localStorage.
+- Sumber audio: iTunes Search API + Jamendo API, fallback katalog sintetis WebAudio saat offline.
+
 ## Keandalan streaming (v1.4.1)
 
 - Relay audio menangani upstream yang mengabaikan `Range` (200 penuh) → di-buffer & dilayani benar.
