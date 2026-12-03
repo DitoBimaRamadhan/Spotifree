@@ -20,6 +20,8 @@ class MusicGenerator {
     this.total = 0;    // durasi lagu
     this.steps = 64;   // 16 step x 4 bar
     this.playing = false;
+    this.onEnd = null; // dipanggil saat lagu mencapai durasi penuh
+    this._endTimer = 0; // timer akhir lagu (onEnd tepat pada durasi penuh)
     this._makeNoise();
   }
 
@@ -39,7 +41,7 @@ class MusicGenerator {
     const rootMidi = 48 + Math.floor(r() * 12);          // C2..B2
     const bpm = 72 + Math.floor(r() * 48);              // 72-119
     this.stepDur = 60 / bpm / 4;
-    this.total = total;
+    this.total = Number(total) > 0 ? total : 120;
     const scale = [0, 2, 4, 5, 7, 9, 11];               // mayor
     const prog = [0, 5, 3, 4];                           // I IV vi V
     this.chords = prog.map(d => {
@@ -55,10 +57,14 @@ class MusicGenerator {
     this._build(seed, total);
     this.anchor = this.ctx.currentTime;
     this.offset = seekSec;
-    this.idx = Math.max(0, Math.floor(seekSec / this.stepDur)) % this.steps;
+    // tanpa modulo: idx relatif thd seek, biar scheduler mulai dari waktu yg benar
+    this.idx = Math.max(0, Math.floor(seekSec / this.stepDur));
     this.playing = true;
     // timer lookahead 25ms
     this.timer = setInterval(() => this._tick(), 25);
+    // onEnd tepat pada durasi penuh; ekor suara dibiarkan selesai sebelum stop.
+    const remainMs = Math.max(0, (this.total - seekSec)) * 1000;
+    this._endTimer = setTimeout(() => { if (this.playing) { this.stop(); if (this.onEnd) this.onEnd(); } }, remainMs);
   }
 
   _tick() {
@@ -68,7 +74,12 @@ class MusicGenerator {
     while (scheduled < ahead) {
       const stepTime = this.anchor + this.idx * this.stepDur - this.offset;
       if (stepTime > this.ctx.currentTime + ahead) break;
-      if (this.idx * this.stepDur > this.total) { this.stop(); return; }
+      if (this.idx * this.stepDur > this.total) {
+        // berhenti menjadwalkan (ekor tetap berbunyi); onEnd ditangani timer akhir.
+        this.playing = false;
+        if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+        return;
+      }
       this._playStep(this.idx, stepTime);
       this.idx++;
       scheduled += this.stepDur;
@@ -147,13 +158,18 @@ class MusicGenerator {
 
   seek(sec) {
     this.offset = Math.min(Math.max(0, sec), this.total);
-    this.idx = Math.floor(this.offset / this.stepDur) % this.steps;
+    this.idx = Math.floor(this.offset / this.stepDur);
     this.anchor = this.ctx.currentTime;
+    // jadwal ulang akhir lagu mengikuti offset baru.
+    if (this._endTimer) { clearTimeout(this._endTimer); this._endTimer = 0; }
+    const remainMs = Math.max(0, (this.total - this.offset)) * 1000;
+    this._endTimer = setTimeout(() => { if (this.playing) { this.stop(); if (this.onEnd) this.onEnd(); } }, remainMs);
   }
 
   stop() {
     this.playing = false;
     if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+    if (this._endTimer) { clearTimeout(this._endTimer); this._endTimer = 0; }
   }
 }
 
@@ -239,13 +255,8 @@ export class Player {
     } else {
       // generator sintetis
       this.gen.start(track.seed, track.dur, seek);
-      this._audioTimer = setInterval(() => {
-        if (this.gen && Number.isFinite(track.dur) && this.gen.getElapsed() >= track.dur) {
-          clearInterval(this._audioTimer);
-          this._endHandler();
-        }
-        this._emit();
-      }, 500);
+      this.gen.onEnd = () => { clearInterval(this._audioTimer); this._audioTimer = 0; this._endHandler(); };
+      this._audioTimer = setInterval(() => this._emit(), 500);
     }
 
     this._emit();

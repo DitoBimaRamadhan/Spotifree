@@ -154,10 +154,11 @@ function coverImg(t, extra = "") {
 // ---------- views ----------
 async function homeView() {
   // cache dulu agar card #/track/{id} bisa di-resolve di trackView.
-  let recentTracks = cacheTracks(await fetchMusicTracks("chill"));
+  const [chill, newRel] = await Promise.all([fetchMusicTracks("chill"), fetchMusicTracks("new releases")]);
+  let recentTracks = cacheTracks(chill);
   if (!recentTracks.length) recentTracks = cacheTracks(localTracks("")); // offline → katalog lokal
   const madePlaylists = CATALOG.playlists;
-  let releases = cacheTracks(await fetchMusicTracks("new releases"));
+  let releases = cacheTracks(newRel);
   if (!releases.length) releases = cacheTracks(shuffle(localTracks("")));
 
   return `
@@ -191,7 +192,7 @@ async function homeView() {
         <div class="card-title">${esc(c.title)}</div>
         <div class="card-sub">${esc(c.desc)}</div></a>`).join("")}</div>`)}
     ${section("Rilisan Terbaru", `<div class="grid">${releases.slice(0, 6).map(al => {
-      return `<a class="card" href="#/track/${esc(al.id)}">${coverHTML(al.seed)}<div class="card-title">${esc(al.title)}</div><div class="card-sub">${esc(al.artist)}</div></a>`;
+      return `<a class="card" href="#/track/${esc(al.id)}"><div class="cover" style="${coverStyle(al.seed)}">${al.cover ? `<img src="${esc(al.cover)}" alt="${esc(al.title)}">` : initials("SF")}</div><div class="card-title">${esc(al.title)}</div><div class="card-sub">${esc(al.artist)}</div></a>`;
     }).join("")}</div>`)}
   `;
 }
@@ -398,17 +399,21 @@ function toggleLike(id, btn) {
     if (!t) { toast("Lagu tidak dapat disukai"); return; }
     state.likes.set(id, {
       id: t.id, title: t.title, artist: t.artist || "",
-      dur: Number(t.dur) || 0, seed: Number(t.seed) || 1,
+      dur: Number(t.dur) || (Number(t.seed) ? 120 : 0), seed: Number(t.seed) || 1,
       cover: t.cover || "", src: t.src || "",
     });
     toast("Ditambahkan ke lagu disukai");
   }
   saveLikes();
-  if (btn) btn.classList.toggle("liked", state.likes.has(id));
+  if (btn) {
+    btn.classList.toggle("liked", state.likes.has(id));
+    btn.setAttribute("aria-label", state.likes.has(id) ? "Batal sukai" : "Sukai");
+  }
   renderPlayer();
 }
 
 // ---------- player UI ----------
+let seekDragging = false; // jangan timpa slider saat pengguna menyeret
 function renderPlayer() {
   const t = player.current();
   $("pbTitle").textContent = t ? t.title : "Belum ada lagu";
@@ -425,7 +430,7 @@ function renderPlayer() {
   $("curTime").textContent = fmtTime(el);
   $("durTime").textContent = fmtTime(dur);
   $("seek").max = dur > 0 ? Math.round(dur) : 100;
-  $("seek").value = dur > 0 ? Math.min(el, dur) : 0;
+  if (!seekDragging) $("seek").value = dur > 0 ? Math.min(el, dur) : 0;
 
   $("shuffleBtn").classList.toggle("liked", player.shuffle);
   $("repeatBtn").classList.toggle("liked", player.repeat !== "off");
@@ -445,7 +450,9 @@ $("likeBtn").addEventListener("click", () => {
   const t = player.current(); if (!t) return;
   toggleLike(t.id);
 });
+$("seek").addEventListener("pointerdown", () => { seekDragging = true; });
 $("seek").addEventListener("input", (e) => player.seekFrac(e.target.value / Number($("seek").max || 100)));
+document.addEventListener("pointerup", () => { seekDragging = false; });
 $("vol").addEventListener("input", (e) => player.setVolume(e.target.value / 100));
 
 // spasi utk play/pause (kecuali di input)
@@ -491,10 +498,8 @@ $("fileInput").addEventListener("change", (e) => {
 
 // ---------- inisialisasi ----------
 window.addEventListener("hashchange", render);
+// module di akhir body selalu dieksekusi sebelum event load → cukup satu init.
 window.addEventListener("load", () => {
   render();
   renderPlayer();
 });
-if (document.readyState === "complete") {
-  render(); renderPlayer();
-}

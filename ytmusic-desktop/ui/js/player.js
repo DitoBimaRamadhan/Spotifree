@@ -70,6 +70,7 @@ function setLoading(on) {
 export async function loadStream(song, opts = {}) {
   if (song.url && (song.url.startsWith('spotdl://') || song.url.startsWith('http://127.0.0.1:'))) return song.url;
   const r = await window.api.stream(song.id, opts);
+  if (!r || !r.ok) throw new Error((r && r.error) || 'stream tidak tersedia');
   return r.url;
 }
 
@@ -79,13 +80,15 @@ export async function playSong(song, opts = {}) {
   if (same && audio.src && !audio.paused && !opts.force) return; // already playing
   if (same && opts.togglePause) { toggle(); return; }
   store.current = song;
-  song.__retried = false; // retry sekali tersedia per percobaan putar
+  song.__retries = 0; // hitung ulang percobaan pemulihan per putar
   updateArt();
   pushHistory(song);
   if (same && audio.src && opts.force) audio.currentTime = 0;
   setLoading(true);
   try {
+    const id = song.id;
     const url = await loadStream(song);
+    if (store.current?.id !== id) return; // pengguna pindah lagu — jangan timpa src
     song.streamUrl = url;
     if (audio.src !== url) audio.src = url;
     await audio.play().catch(() => {});
@@ -203,13 +206,41 @@ async function ensureUpNext() {
   return false;
 }
 
-function stopPlayback() { audio.pause(); }
+function stopPlayback() { audio.pause(); pause(); }
+
+// Pulihkan pemutaran yang gagal: resolve segar & lanjut dari posisi terputus,
+// hingga MAX_RETRIES, baru lewati lagu. Sinkron (tanpa setTimeout) → tak ada
+// jendela lompat ganda jika pengguna klik next bersamaan.
+const MAX_RETRIES = 2;
+async function recoverTrack(s) {
+  const pos = audio.currentTime || 0;
+  s.__retries = (s.__retries || 0) + 1;
+  if (s.__retries > MAX_RETRIES) {
+    toast('Gagal memutar, lanjut lagu berikutnya…');
+    next(); return;
+  }
+  toast(`Gagal memutar, mencoba lagi… (${s.__retries}/${MAX_RETRIES})`);
+  try {
+    const url = await loadStream(s, { force: true });
+    if (store.current !== s) return;
+    if (audio.src !== url) audio.src = url;
+    audio.load();
+    const resume = () => {
+      try { if (pos > 0 && audio.duration && pos < audio.duration - 1) audio.currentTime = pos; } catch {}
+    };
+    audio.addEventListener('loadedmetadata', resume, { once: true });
+    audio.play().catch(() => {});
+  } catch {
+    if (store.current !== s) return;
+    recoverTrack(s);
+  }
+}
 
 async function advance() {
   if (audio.loop) return;
   let list = store.queue;
   let i = store.index + 1;
-  if (store.shuffle && list.length > 1) i = Math.floor(Math.random() * list.length);
+  if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
   if (i >= list.length) {
     if (store.repeat === 'all' && list.length) { i = 0; }
     else if (list.length) {
@@ -268,24 +299,7 @@ export function bindUI() {
   audio.addEventListener('ended', () => advance());
   audio.addEventListener('error', () => {
     if (!store.current) return;
-    const s = store.current;
-    // Retry sekali dengan resolve segar sebelum menyerah-skip — tahan URL basi/
-    // kegagalan transien serangan?.
-    if (!s.__retried) {
-      s.__retried = true;
-      toast('Gagal memutar, mencoba lagi…');
-      loadStream(s, { force: true }).then((url) => {
-        if (store.current !== s) return;
-        if (audio.src !== url) audio.src = url;
-        audio.play().catch(() => {});
-      }).catch(() => {
-        toast('Gagal memutar, lanjut lagu berikutnya…');
-        setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
-      });
-      return;
-    }
-    toast('Gagal memutar, lanjut lagu berikutnya…');
-    setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
+    recoverTrack(store.current);
   });
 
   audio.playbackRate = store.rate || 1;

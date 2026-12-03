@@ -9,6 +9,16 @@ const path = require('path');
 
 const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
 
+// Validasi struktur PE (MZ + e_lfanew → "PE\0\0"). Cek awal MZ+ukuran saja
+// tidak cukup: cegah file non-PE/asing dipakai selamanya.
+function isPe(buf) {
+  try {
+    const off = buf.readUInt32LE(0x3C);
+    return buf.length > off + 4 && buf[off] === 0x50 && buf[off + 1] === 0x45
+      && buf[off + 2] === 0 && buf[off + 3] === 0;
+  } catch { return false; }
+}
+
 function createDownloader({ baseDir, getStream }) {
   const dir = baseDir;
   const bin = path.join(dir, 'bin');
@@ -42,8 +52,9 @@ function createDownloader({ baseDir, getStream }) {
       const res = await fetch(YTDLP_URL);
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
-        // validasi minimal PE/MZ — cegah exe korup/asing dipakai selamanya
-        const valid = buf.length > 1_000_000 && buf[0] === 0x4D && buf[1] === 0x5A;
+        // validasi PE/MZ + struktur PE — cegah exe korup/asing dipakai selamanya
+        const valid = buf.length > 1_000_000 && buf.length < 300_000_000
+          && buf[0] === 0x4D && buf[1] === 0x5A && isPe(buf);
         if (!valid) { fs.rmSync(localYtDlp, { force: true }); return null; }
         fs.writeFileSync(localYtDlp, buf);
         ytDlp = localYtDlp;
@@ -98,7 +109,7 @@ function createDownloader({ baseDir, getStream }) {
     let file;
     if (yt) {
       try {
-        file = await runYtDlp(`https://www.youtube.com/watch?v=${song.id}`, outBase);
+        file = await runYtDlp(`https://www.youtube.com/watch?v=${safe}`, outBase);
       } catch { file = null; }
     }
     if (!file) file = await downloadDirect(song.id, outBase);

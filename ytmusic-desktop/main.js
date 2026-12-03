@@ -136,6 +136,16 @@ function createWindow() {
 const http = require('node:http');
 let relayPort = 0;
 
+// Batasi durasi fetch upstream agar stall/kesalahan tak menggantung request relay
+// tanpa batas; tiap chunk lagu difetch dalam jendela waktu.
+const RELAY_FETCH_TIMEOUT = 15000;
+async function fetchTimeout(url, init) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), RELAY_FETCH_TIMEOUT);
+  try { return await fetch(url, { ...init, signal: ctrl.signal }); }
+  finally { clearTimeout(t); }
+}
+
 // Bundled offline audio (ui/assets/audio) — original synth tracks shipped with the app.
 const OFFLINE_AUDIO_DIR = path.join(__dirname, 'ui', 'assets', 'audio');
 const OFFLINE_META = [
@@ -214,7 +224,7 @@ function startRelay() {
 
       let upstream;
       try {
-        upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
+        upstream = await fetchTimeout(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
       } catch {
         res.writeHead(502); return res.end('upstream unreachable');
       }
@@ -225,7 +235,7 @@ function startRelay() {
         const smallTo = Math.min(from + 65535, to);
         if (smallTo > from) {
           try {
-            const small = await fetch(entry.url, { headers: { Range: `bytes=${from}-${smallTo}` } });
+            const small = await fetchTimeout(entry.url, { headers: { Range: `bytes=${from}-${smallTo}` } });
             if (small.ok) {
               const sbody = Buffer.from(await small.arrayBuffer());
               const scr = small.headers.get('content-range');
@@ -244,7 +254,7 @@ function startRelay() {
           } catch {}
         }
         // (b) unduh penuh sekali & simpan ke buffer utk request berikut.
-        const full = await fetch(entry.url, { headers: { Range: 'bytes=0-' } });
+        const full = await fetchTimeout(entry.url, { headers: { Range: 'bytes=0-' } });
         if (full.ok) {
           const b = Buffer.from(await full.arrayBuffer());
           addToBuffer(videoId, b);
