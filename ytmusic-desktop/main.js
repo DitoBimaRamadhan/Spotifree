@@ -70,7 +70,7 @@ function addToBuffer(id, buf) {
   bufferOrder.push(id);
 }
 
-ipcMain.handle('stream', async (_e, videoId) => {
+ipcMain.handle('stream', async (_e, videoId, opts) => {
   try {
     // Wait for relay server to be ready if it's still starting
     if (relayPort === 0) {
@@ -83,7 +83,8 @@ ipcMain.handle('stream', async (_e, videoId) => {
       return { ok: false, error: 'audio relay tidak siap' };
     }
     let entry = streamUrlCache.get(videoId);
-    if (entry && Date.now() - entry.at > STREAM_TTL) { streamUrlCache.delete(videoId); entry = null; }
+    if (opts?.force) { streamUrlCache.delete(videoId); entry = null; }
+    else if (entry && Date.now() - entry.at > STREAM_TTL) { streamUrlCache.delete(videoId); entry = null; }
     if (!entry) {
       entry = { ...(await yt.getAudio(videoId)), at: Date.now() };
       addStreamUrl(videoId, entry);

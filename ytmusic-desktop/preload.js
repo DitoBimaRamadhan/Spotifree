@@ -6,8 +6,8 @@ contextBridge.exposeInMainWorld('api', {
   search: (q, kind) => ipcRenderer.invoke('search', q, kind),
   home: () => ipcRenderer.invoke('home'),
   explore: () => ipcRenderer.invoke('explore'),
-  stream: async (videoId) => {
-    const r = await ipcRenderer.invoke('stream', videoId);
+  stream: async (videoId, opts) => {
+    const r = await ipcRenderer.invoke('stream', videoId, opts);
     if (!r.ok) throw new Error(r.error || 'stream failed');
     return r;
   },

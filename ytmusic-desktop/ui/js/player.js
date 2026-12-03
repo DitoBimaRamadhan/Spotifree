@@ -67,9 +67,9 @@ function setLoading(on) {
   playBtn.disabled = on;
 }
 
-export async function loadStream(song) {
+export async function loadStream(song, opts = {}) {
   if (song.url && (song.url.startsWith('spotdl://') || song.url.startsWith('http://127.0.0.1:'))) return song.url;
-  const r = await window.api.stream(song.id);
+  const r = await window.api.stream(song.id, opts);
   return r.url;
 }
 
@@ -274,7 +274,7 @@ export function bindUI() {
     if (!s.__retried) {
       s.__retried = true;
       toast('Gagal memutar, mencoba lagi…');
-      loadStream(s).then((url) => {
+      loadStream(s, { force: true }).then((url) => {
         if (store.current !== s) return;
         if (audio.src !== url) audio.src = url;
         audio.play().catch(() => {});
