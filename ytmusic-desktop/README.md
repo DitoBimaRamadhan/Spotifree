@@ -80,3 +80,5 @@ bukan source secara langsung.
   playback `<audio>` gagal.
 - Pemutaran tahan-gangguan: kegagalan transien di-retry (≤2×, resolve segar) lalu lanjut dari
   posisi terputus; relay upstream dibatasi waktu (15s) agar stall tidak menggantung lagu.
+- `lib/streamfile.js`: cadangan full-durasi via yt-dlp (bestaudio utuh, tanpa ffmpeg), dilayani
+  dari file lokal; relay utamakan file penuh, fallback ke proxy googlevideo.

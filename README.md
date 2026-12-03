@@ -34,6 +34,8 @@ ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
 - Pemutaran penuh durasi: generator web memicu akhir tepat pada durasi penuh (ekor utuh, seek 100%).
 - Pemutar me-retry (≤2×) dengan resolve segar lalu melanjutkan dari posisi terputus; skip hanya jika gagal terus.
 - Relay upstream diberi batas waktu (15s) sehingga stall tidak menggantung lagu.
+- Full-durasi stream: URL googlevideo sering hanya melayani ±1MB → relay kini mengunduh
+  berkas penuh via yt-dlp dan melayani byte-range dari file lokal (jamin tuntas sampai durasi penuh).
 
 ## Jalankan web (dev)
 
