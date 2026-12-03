@@ -228,12 +228,15 @@ function startRelay() {
             const small = await fetch(entry.url, { headers: { Range: `bytes=${from}-${smallTo}` } });
             if (small.ok) {
               const sbody = Buffer.from(await small.arrayBuffer());
-              const stotal = small.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
+              const scr = small.headers.get('content-range');
+              const sStart = Number(scr?.match(/bytes (\d+)-\d+\//)?.[1]);
+              const stotal = scr?.match(/\/(\d+)/)?.[1] || '*';
+              const sfrom = Number.isFinite(sStart) ? sStart : from;
               res.writeHead(206, {
                 'Content-Type': entry.mime || 'audio/mp4',
                 'Accept-Ranges': 'bytes',
                 'Content-Length': String(sbody.byteLength),
-                'Content-Range': `bytes ${from}-${from + sbody.byteLength - 1}/${stotal}`,
+                'Content-Range': `bytes ${sfrom}-${sfrom + sbody.byteLength - 1}/${stotal}`,
                 'Access-Control-Allow-Origin': '*',
               });
               return res.end(sbody);
