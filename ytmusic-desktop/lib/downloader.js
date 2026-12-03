@@ -42,10 +42,13 @@ function createDownloader({ baseDir, getStream }) {
       const res = await fetch(YTDLP_URL);
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
+        // validasi minimal PE/MZ — cegah exe korup/asing dipakai selamanya
+        const valid = buf.length > 1_000_000 && buf[0] === 0x4D && buf[1] === 0x5A;
+        if (!valid) { fs.rmSync(localYtDlp, { force: true }); return null; }
         fs.writeFileSync(localYtDlp, buf);
         ytDlp = localYtDlp;
       }
-    } catch {}
+    } catch { try { fs.rmSync(localYtDlp, { force: true }); } catch {} }
     return ytDlp;
   }
 
@@ -54,10 +57,16 @@ function createDownloader({ baseDir, getStream }) {
       const args = ['-f', 'bestaudio', '-x', '--audio-format', 'm4a', '--audio-quality', '0', '--no-playlist', '-o', `${outBase}.%(ext)s`, '--no-warnings', '--no-progress', url];
       execFile(ytDlp, args, { windowsHide: true, timeout: 180000, maxBuffer: 8 * 1024 * 1024 }, (err) => {
         if (err) return reject(err);
-        // find produced file
+        // find produced file — prefer exact .m4a, hindari tabrakan prefix (abc vs abc-def)
         let f = null;
+        const base = path.basename(outBase);
         for (const name of fs.readdirSync(path.dirname(outBase))) {
-          if (name.startsWith(path.basename(outBase))) f = path.join(path.dirname(outBase), name);
+          if (name === base + '.m4a') { f = path.join(path.dirname(outBase), name); break; }
+        }
+        if (!f) {
+          for (const name of fs.readdirSync(path.dirname(outBase))) {
+            if (name.startsWith(base)) f = path.join(path.dirname(outBase), name);
+          }
         }
         resolve(f);
       });
@@ -72,13 +81,18 @@ function createDownloader({ baseDir, getStream }) {
     const out = `${outBase}.m4a`;
     const ws = fs.createWriteStream(out);
     await new Promise((resolve, reject) => {
-      res.body.pipe(ws).on('finish', resolve).on('error', reject);
+      res.body.pipe(ws).on('finish', resolve).on('error', () => {
+        ws.destroy();
+        fs.rmSync(out, { force: true }); // jangan biarkan file parsial tertinggal
+        reject(new Error('stream error'));
+      });
     });
     return out;
   }
 
   async function download(song) {
-    const safe = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    let safe = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safe) safe = 'track_' + Date.now();
     const outBase = path.join(dl, `${safe}`);
     const yt = await findYtDlp();
     let file;

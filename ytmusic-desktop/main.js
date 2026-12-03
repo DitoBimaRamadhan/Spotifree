@@ -153,7 +153,8 @@ function getOfflineTracks() {
   for (const meta of OFFLINE_META) {
     const file = meta.file || (meta.id.replace(/^off_/, '') + '.wav');
     if (!fs.existsSync(path.join(OFFLINE_AUDIO_DIR, file))) continue;
-    out.push({ ...meta, duration: 0, thumb: '', src: `http://127.0.0.1:${relayPort}/a/${file}` });
+    const src = `http://127.0.0.1:${relayPort}/a/${file}`;
+    out.push({ ...meta, duration: 0, thumb: '', src, url: src });
   }
   return out;
 }

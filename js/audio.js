@@ -225,7 +225,14 @@ export class Player {
         clearInterval(this._audioTimer);
         this._endHandler();
       });
-      el.addEventListener("error", () => this._notify("File audio gagal dimuat"));
+      el.addEventListener("error", () => {
+        // file gagal dimuat → hentikan status putar & lanjut, jangan membeku
+        clearInterval(this._audioTimer);
+        this._audioTimer = 0;
+        this.playing = false;
+        this._notify("File audio gagal dimuat");
+        this.next(false);
+      });
       if (!track.dur) {
         el.addEventListener("loadedmetadata", () => { track.dur = el.duration; this._emit(); });
       }
@@ -233,7 +240,7 @@ export class Player {
       // generator sintetis
       this.gen.start(track.seed, track.dur, seek);
       this._audioTimer = setInterval(() => {
-        if (this.gen && this.gen.getElapsed() >= track.dur) {
+        if (this.gen && Number.isFinite(track.dur) && this.gen.getElapsed() >= track.dur) {
           clearInterval(this._audioTimer);
           this._endHandler();
         }

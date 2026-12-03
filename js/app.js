@@ -467,7 +467,11 @@ $("fileInput").addEventListener("change", (e) => {
   files.forEach((f, i) => {
     while (state.localTracks.length >= MAX_LOCAL_TRACKS) {
       const evicted = state.localTracks.shift();
-      if (evicted && localUrls.has(evicted.src)) { localUrls.delete(evicted.src); URL.revokeObjectURL(evicted.src); }
+      if (evicted && localUrls.has(evicted.src)) {
+        // jangan revoke blob yang masih diputar/di-antrian (bikin freeze)
+        const inUse = player.current()?.src === evicted.src || player.queue.some((q) => q.src === evicted.src);
+        if (!inUse) { localUrls.delete(evicted.src); URL.revokeObjectURL(evicted.src); }
+      }
     }
     const src = URL.createObjectURL(f);
     localUrls.add(src);

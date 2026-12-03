@@ -256,22 +256,28 @@ function dlRow(e, i, list) {
   </div>`;
 }
 
+// Handler stabil untuk 'downloads-changed' — diregistrasi sekali per mount,
+// dihapus dulu agar tidak menumpuk saat navigasi berulang ke Unduhan.
+function onDownloadsChanged() {
+  const body = document.querySelector('#dlBody');
+  if (!body) return;
+  body.innerHTML = '<div class="boot">Memuat…</div>';
+  window.api.downloads().then((list) => {
+    body.innerHTML = list.length
+      ? `<div class="rows">${list.map((e, i) => dlRow(e, i, list)).join('')}</div>`
+      : '<div class="boot">Belum ada unduhan. Klik ikon ⬇ di playerbar untuk menyimpan lagu yang sedang diputar.</div>';
+    body.querySelectorAll('.row').forEach((el) => el.addEventListener('click', () => {
+      const e = list[Number(el.dataset.i)];
+      if (e) playSong(e, { force: true });
+    }));
+  }).catch(() => { body.innerHTML = '<div class="boot">Gagal memuat.</div>'; });
+}
+
 export function renderDownloads() {
   view.innerHTML = '<h1 class="page-title">Unduhan</h1><div class="boot" id="dlBody">Memuat…</div>';
-  const body = view.querySelector('#dlBody');
-  const load = () => {
-    window.api.downloads().then((list) => {
-      body.innerHTML = list.length
-        ? `<div class="rows">${list.map((e, i) => dlRow(e, i, list)).join('')}</div>`
-        : '<div class="boot">Belum ada unduhan. Klik ikon ⬇ di playerbar untuk menyimpan lagu yang sedang diputar.</div>';
-      body.querySelectorAll('.row').forEach((el) => el.addEventListener('click', () => {
-        const e = list[Number(el.dataset.i)];
-        if (e) playSong(e, { force: true });
-      }));
-    }).catch(() => { body.innerHTML = '<div class="boot">Gagal memuat.</div>'; });
-  };
-  load();
-  window.addEventListener('downloads-changed', load);
+  window.removeEventListener('downloads-changed', onDownloadsChanged);
+  window.addEventListener('downloads-changed', onDownloadsChanged);
+  onDownloadsChanged();
 }
 
 // --- search ---

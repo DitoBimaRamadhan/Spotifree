@@ -228,8 +228,10 @@ function createClient(cacheDir) {
     let res = await i.music.search(query);
     const sweepAll = () => {
       for (const section of res.contents ?? []) {
-        if (section?.type === 'MusicCardShelf') collect(section.contents);
-        else if (section?.type === 'MusicShelf') collect(section.contents);
+        // search 'all' (tak difilter) menghasilkan MusicCardShelf + ItemSection
+        // (bukan MusicShelf) — tanpa ItemSection hasil nyata diabaikan.
+        if (section?.type === 'MusicCardShelf' || section?.type === 'MusicShelf' || section?.type === 'ItemSection')
+          collect(section.contents);
       }
     };
     sweepAll();

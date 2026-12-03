@@ -156,25 +156,32 @@ function renderQueue() {
     </div>`).join('');
   body.querySelector('#qClear')?.addEventListener('click', () => { clearQueue(); renderQueue(); });
   body.querySelector('#qSave')?.addEventListener('click', saveCurrentToPlaylist);
-  body.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]');
-    if (act) {
-      const row = act.closest('.qrow');
-      if (!row) return;
-      const i = Number(row.dataset.i);
-      e.stopPropagation();
-      if (act.dataset.act === 'up') { moveQueue(i, i - 1); renderQueue(); }
-      else if (act.dataset.act === 'down') { moveQueue(i, i + 1); renderQueue(); }
-      else if (act.dataset.act === 'rm') { removeFromQueue(i); renderQueue(); }
-      return;
-    }
-    const row = e.target.closest('.qrow');
-    if (row) {
-      const i = Number(row.dataset.i);
-      if (i >= 0 && store.queue[i]) { playAt(store.queue, i); setTimeout(renderQueue, 400); }
-    }
-  });
 }
+
+// Satu handler delegated untuk panel antrian — diregistrasi sekali di init agar
+// tidak menumpuk (renderQueue dipanggil ulang saat timeupdate).
+function onQueueClick(e) {
+  const body = document.getElementById('queueBody');
+  if (!body.contains(e.target)) return;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const row = act.closest('.qrow');
+    if (!row) return;
+    const i = Number(row.dataset.i);
+    e.stopPropagation();
+    if (act.dataset.act === 'up') { moveQueue(i, i - 1); renderQueue(); }
+    else if (act.dataset.act === 'down') { moveQueue(i, i + 1); renderQueue(); }
+    else if (act.dataset.act === 'rm') { removeFromQueue(i); renderQueue(); }
+    return;
+  }
+  const row = e.target.closest('.qrow');
+  if (row) {
+    const i = Number(row.dataset.i);
+    if (i >= 0 && store.queue[i]) { playAt(store.queue, i); setTimeout(renderQueue, 400); }
+  }
+}
+
+let lastQueueSig = '';
 
 function init() {
   try { bindUI(); } catch (e) { console.error('bindUI failed', e); }
@@ -212,8 +219,14 @@ function init() {
       renderQueue();
     }
   });
+  document.getElementById('queueBody').addEventListener('click', onQueueClick);
   document.getElementById('audio').addEventListener('timeupdate', () => {
-    if (document.getElementById('queuePanel').classList.contains('open')) renderQueue();
+    if (document.getElementById('queuePanel').classList.contains('open')) {
+      // Re-render hanya saat antrian/current berubah, bukan tiap timeupdate
+      // (~4x/dt) — mencegah reset scroll dan klik terjeda jatuh.
+      const sig = (store.current?.id ?? '') + '|' + store.queue.length;
+      if (sig !== lastQueueSig) { lastQueueSig = sig; renderQueue(); }
+    }
   });
 
   try { if (getComputedStyle(canvas).display !== 'none') { remakeBlobs(); requestAnimationFrame(frame); } } catch (e) { console.error('ambient failed', e); }
