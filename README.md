@@ -6,13 +6,24 @@ Electron, semua vanilla HTML/CSS/JS.
 ## Struktur
 
 ```
-index.html          web app statis (root) — ES module, audio via Jamendo API + fallback offline
+index.html          web app statis (root) — ES module, audio via Jamendo/iTunes API + fallback offline
 css/style.css       style web (Spotify-like)
 js/                 logic web (app/audio/data)
-desktop/            app Electron lama (Spotifree 1.0.1) — serve web root via loopback HTTP
-ytmusic-desktop/    app Electron utama (Spotifree) — pemutar YouTube Music,
-                    UI liquid glass, build installer Windows
+ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
+                    UI liquid glass ala Spotify, build installer Windows
 ```
+
+## Fitur utama (ytmusic-desktop v1.4.0)
+
+- Setutar/mencari YouTube Music tanpa login (youtubei.js), auto-advance radio.
+- **E**alan (Tema)** setiap boot: hitam + hijau `#1db954`, glass on — tampilan konsisten ala Spotify.
+- Antrian: urutkan ulang, hapus, kosongkan.
+- Playlist CRUD: buat, rename, hapus, simpan lagu yang sedang diputar, import dari Spotify.
+- Mulai Radio dari artis/album.
+- Kecepatan putar (1×/1.25×/1.5×/2×), sleep timer.
+- Lirik, suka, riwayat, unduh (yt-dlp), tema multiple.
+- **Offline (demo)**: 8 lagu sintesis original bawaan — bisa diputar tanpa internet.
+- Font lokal (Syne + Work Sans) — tanpa CDN.
 
 ## Jalankan web (dev)
 
@@ -27,5 +38,12 @@ npm start            # dev dari source
 npm run dist         # build installer Windows (dist/Spotifree Setup <versi>.exe)
 ```
 
-App desktop: YouTube Music (youtubei.js), tanpa login, UI liquid glass ala Spotify.
-Lihat `ytmusic-desktop/README.md` untuk detail.
+## Installer Windows
+
+Unduh dari [GitHub Releases](https://github.com/DitoBimaRamadhan/Spotifree/releases/latest)
+(`Spotifree Setup <versi>.exe`, ~100 MB, NSIS one-click).
+
+> Catatan: build saat ini **belum ditandatangani** — Windows SmartScreen mungkin menampilkan
+> peringatan; pilih *More info → Run anyway*.
+
+Lihat `ytmusic-desktop/README.md` untuk detail teknis.
