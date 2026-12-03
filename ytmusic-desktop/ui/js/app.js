@@ -1,8 +1,9 @@
 // app.js — boot, routing, themes, ambient background, lyrics panel.
-import { store, bindUI, fmt, playAt } from './player.js';
+import { store, bindUI, fmt, playAt, moveQueue, removeFromQueue, clearQueue } from './player.js';
 import { renderHome, renderSearch, renderLibrary, renderDownloads } from './views.js';
 
 const view = document.getElementById('view');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ROUTES = { home: renderHome, search: renderSearch, library: renderLibrary, downloads: renderDownloads };
 let currentRoute = null;
 
@@ -81,7 +82,7 @@ async function loadLyrics() {
   try {
     const l = await window.api.lyrics(s.id);
     if (!l || !l.lines.length) { lyricsBody.innerHTML = '<div class="lp-line">Lirik tidak tersedia.</div>'; return; }
-    lyricsBody.innerHTML = l.lines.map((ln, i) => `<div class="lp-line" data-i="${i}" data-t="${ln.t ?? ''}">${ln.text || '&nbsp;'}</div>`).join('');
+    lyricsBody.innerHTML = l.lines.map((ln, i) => `<div class="lp-line" data-i="${i}" data-t="${esc(ln.t ?? '')}">${esc(ln.text) || '&nbsp;'}</div>`).join('');
     lyricsBody.dataset.ok = '1';
     lyricsBody.dataset.synced = l.synced ? '1' : '0';
   } catch { lyricsBody.innerHTML = '<div class="lp-line">Lirik tidak tersedia.</div>'; }
@@ -101,23 +102,85 @@ function tickLyrics() {
 }
 document.getElementById('audio').addEventListener('timeupdate', () => { if (store.current && store.current.id !== lyricSong) loadLyrics(); tickLyrics(); });
 
+function saveCurrentToPlaylist() {
+  const s = store.current;
+  if (!s) { toast('Tidak ada lagu yang sedang diputar'); return; }
+  let pls = [];
+  try { pls = JSON.parse(localStorage.getItem('playlists') || '[]'); } catch {}
+  const m = document.createElement('div');
+  m.className = 'modal';
+  let html = '<div class="modal-card"><h2 style="margin-bottom:8px">Simpan ke playlist</h2>';
+  if (!pls.length) html += '<p style="color:var(--muted);font-size:13px">Belum ada playlist. Buat baru di bawah.</p>';
+  else html += pls.map((p, i) => `<button class="tab pl-pick" style="display:block;width:100%;margin:4px 0;text-align:left" data-i="${i}">${esc(p.name)} (${(p.songs || []).length})</button>`).join('');
+  html += '<button class="tab" id="plNew" style="background:var(--accent);color:#000;font-weight:700">＋ Playlist baru</button>';
+  html += '<button class="tab" id="plCancel">Batal</button><div id="plStatus" style="font-size:13px;color:var(--muted)"></div></div>';
+  m.innerHTML = html;
+  document.body.appendChild(m);
+  const st = m.querySelector('#plStatus');
+  const done = (msg) => { st.textContent = msg; setTimeout(() => m.remove(), 900); };
+  m.querySelectorAll('.pl-pick').forEach((b) => b.addEventListener('click', () => {
+    const pl = pls[Number(b.dataset.i)];
+    if (!pl) return;
+    if (!pl.songs) pl.songs = [];
+    if (pl.songs.some((x) => x.id === s.id)) { done('Sudah ada di playlist itu.'); return; }
+    pl.songs.push(s); pl.total = pl.songs.length;
+    localStorage.setItem('playlists', JSON.stringify(pls));
+    done(`Disimpan ke "${pl.name}".`);
+  }));
+  const newBtn = m.querySelector('#plNew');
+  if (newBtn) newBtn.addEventListener('click', () => {
+    const name = prompt('Nama playlist baru:', '');
+    if (!name || !name.trim()) return;
+    pls.unshift({ id: 'p' + Date.now(), name: name.trim(), songs: [s], created: true, matched: 0, total: 1, at: Date.now() });
+    localStorage.setItem('playlists', JSON.stringify(pls));
+    done(`Playlist "${name.trim()}" dibuat + lagu disimpan.`);
+  });
+  m.querySelector('#plCancel').onclick = () => m.remove();
+}
+
 function renderQueue() {
   const body = document.getElementById('queueBody');
   const list = store.queue;
-  if (!list.length) { body.innerHTML = '<div class="lp-line">Antrian kosong.</div>'; return; }
-  body.innerHTML = list.map((s, i) =>
-    `<div class="lp-line qrow ${i === store.index ? 'active' : ''}" data-i="${i}"><b>${s.title}</b><br><span style="color:var(--muted);font-size:12px">${s.artist || ''}</span></div>`
-  ).join('');
-  body.querySelectorAll('.qrow').forEach((el) => el.addEventListener('click', () => {
-    const i = Number(el.dataset.i);
-    if (i >= 0 && store.queue[i]) { playAt(store.queue, i); setTimeout(renderQueue, 400); }
-  }));
+  if (!list.length) {
+    body.innerHTML = `<div class="q-toolbar"><span class="q-count">0 lagu</span><button class="q-btn" id="qSave">＋ Simpan ke playlist</button></div><div class="lp-line">Antrian kosong.</div>`;
+    const save = body.querySelector('#qSave');
+    if (save) save.addEventListener('click', saveCurrentToPlaylist);
+    return;
+  }
+  body.innerHTML = `<div class="q-toolbar"><span class="q-count">${list.length} lagu</span><button class="q-btn" id="qClear">Kosongkan</button><button class="q-btn" id="qSave">＋ Simpan</button></div>` +
+    list.map((s, i) => `<div class="lp-line qrow ${i === store.index ? 'active' : ''}" data-i="${i}">
+      <div class="q-main"><b>${esc(s.title)}</b><br><span class="q-art">${esc(s.artist || '')}</span></div>
+      <span class="q-act" data-act="up" title="Naik">▲</span>
+      <span class="q-act" data-act="down" title="Turun">▼</span>
+      <span class="q-act q-x" data-act="rm" title="Hapus">✕</span>
+    </div>`).join('');
+  body.querySelector('#qClear')?.addEventListener('click', () => { clearQueue(); renderQueue(); });
+  body.querySelector('#qSave')?.addEventListener('click', saveCurrentToPlaylist);
+  body.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const row = act.closest('.qrow');
+      if (!row) return;
+      const i = Number(row.dataset.i);
+      e.stopPropagation();
+      if (act.dataset.act === 'up') { moveQueue(i, i - 1); renderQueue(); }
+      else if (act.dataset.act === 'down') { moveQueue(i, i + 1); renderQueue(); }
+      else if (act.dataset.act === 'rm') { removeFromQueue(i); renderQueue(); }
+      return;
+    }
+    const row = e.target.closest('.qrow');
+    if (row) {
+      const i = Number(row.dataset.i);
+      if (i >= 0 && store.queue[i]) { playAt(store.queue, i); setTimeout(renderQueue, 400); }
+    }
+  });
 }
 
 function init() {
   try { bindUI(); } catch (e) { console.error('bindUI failed', e); }
-  applyTheme(localStorage.getItem('theme') || 'spotify');
-  applyGlass(localStorage.getItem('glass') !== '0');
+  // Pin ke tampilan Spotify setiap boot (menimpa state lama dari sesi sebelumnya)
+  applyTheme('spotify');
+  applyGlass(true);
   document.querySelector('#glassToggle').addEventListener('click', () => {
     applyGlass(document.documentElement.dataset.glass === 'off');
   });
@@ -153,13 +216,13 @@ function init() {
     if (document.getElementById('queuePanel').classList.contains('open')) renderQueue();
   });
 
-  try { remakeBlobs(); requestAnimationFrame(frame); } catch (e) { console.error('ambient failed', e); }
+  try { if (getComputedStyle(canvas).display !== 'none') { remakeBlobs(); requestAnimationFrame(frame); } } catch (e) { console.error('ambient failed', e); }
   go('home');
   document.querySelector('#view').addEventListener('scroll', () => {}, { passive: true });
   window.addEventListener('error', (e) => {
     const v = document.getElementById('view');
     if (v && v.querySelector('.boot')?.textContent?.includes('Memuat')) {
-      v.innerHTML = `<div class="boot">Error: ${String(e.message || e).slice(0, 120)}</div>`;
+      v.innerHTML = `<div class="boot">Error: ${esc(String(e.message || e).slice(0, 120))}</div>`;
     }
   });
 }

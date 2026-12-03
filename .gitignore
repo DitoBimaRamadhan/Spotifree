@@ -16,3 +16,11 @@ desktop/dist/
 # OS
 Thumbs.db
 .DS_Store
+
+# temporary debug / investigation probes (not shipped)
+ytmusic-desktop/dbg-*.js
+ytmusic-desktop/dbg-*.mjs
+ytmusic-desktop/ui-playtest*.mjs
+ytmusic-desktop/ui-relayprobe.mjs
+ytmusic-desktop/ui-schemetest.mjs
+ytmusic-desktop/.tmp/

@@ -35,6 +35,8 @@ const state = {
   localTracks: [],
   playlistTracks: defaultPlaylistTracks(),
 };
+const MAX_LOCAL_TRACKS = 50;
+const localUrls = new Set(); // blob URL hasil createObjectURL → di-revoke saat evicted
 const saveLikes = () => localStorage.setItem("sf_likes", JSON.stringify([...state.likes.values()]));
 const savePlaylists = () => localStorage.setItem("sf_playlists", JSON.stringify(state.userPlaylists));
 
@@ -92,7 +94,9 @@ const routes = {
 function parseRoute() {
   const h = location.hash.replace(/^#\//, "").replace(/^#/, "");
   const [base, param] = h.split("/");
-  return { base: base || "home", param: decodeURIComponent(param || "") };
+  let p = param || "";
+  try { p = decodeURIComponent(p); } catch {}
+  return { base: base || "home", param: p };
 }
 
 let renderToken = 0;
@@ -131,7 +135,7 @@ function tracklistHTML(tracks, ctxAction) {
           <div class="track-title">${esc(t.title)}</div>
           <div class="track-artist">${esc(t.artist || "")}</div>
         </div>
-        <button type="button" class="icon-btn like-inline ${state.likes.has(t.id) ? "liked" : ""}" data-action="like" data-id="${t.id}" aria-label="${state.likes.has(t.id) ? "Batal sukai" : "Sukai"}">
+        <button type="button" class="icon-btn like-inline ${state.likes.has(t.id) ? "liked" : ""}" data-action="like" data-id="${esc(t.id)}" aria-label="${state.likes.has(t.id) ? "Batal sukai" : "Sukai"}">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M12 21s-7.5-4.8-10-8.5C.5 9.6 1.9 6 5 6c2 0 3.4 1.2 4 2.4C9.6 7.2 11 6 13 6c3.1 0 4.5 3.6 3 6.5C18.5 16.2 12 21 12 21z"/></svg>
         </button>
         <span class="track-dur">${fmtTime(t.dur || 0)}</span>
@@ -171,7 +175,7 @@ async function homeView() {
       </a>
     </div>
     ${section("Baru Dilihat", `<div class="grid wide">${recentTracks.slice(0, 6).map(t => {
-      return `<a class="card" href="#/track/${t.id}">
+      return `<a class="card" href="#/track/${esc(t.id)}">
         <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>
         <div class="card-title">${esc(t.title)}</div>
         <div class="card-sub">${esc(t.artist)}</div></a>`;
@@ -187,7 +191,7 @@ async function homeView() {
         <div class="card-title">${esc(c.title)}</div>
         <div class="card-sub">${esc(c.desc)}</div></a>`).join("")}</div>`)}
     ${section("Rilisan Terbaru", `<div class="grid">${releases.slice(0, 6).map(al => {
-      return `<a class="card" href="#/track/${al.id}">${coverHTML(al.seed)}<div class="card-title">${esc(al.title)}</div><div class="card-sub">${esc(al.artist)}</div></a>`;
+      return `<a class="card" href="#/track/${esc(al.id)}">${coverHTML(al.seed)}<div class="card-title">${esc(al.title)}</div><div class="card-sub">${esc(al.artist)}</div></a>`;
     }).join("")}</div>`)}
   `;
 }
@@ -239,7 +243,7 @@ function libraryView() {
         <div class="card-title">Lagu yang Disukai</div>
         <div class="card-sub">${likedTracks.length} lagu</div></a>
       ${pls.map(p => `
-        <a class="card" href="#/playlist/${p.id}">
+        <a class="card" href="#/playlist/${esc(p.id)}">
           <div class="cover" style="${coverStyle(p.id.length * 7919 + (p.trackIds ? p.trackIds.length : 3))}">${initials(p.title)}</div>
           <div class="card-title">${esc(p.title)}</div>
           <div class="card-sub">${esc(p.desc || "")}</div></a>`).join("")}
@@ -461,11 +465,17 @@ $("fileInput").addEventListener("change", (e) => {
   const files = [...e.target.files].filter(f => f.type.startsWith("audio/"));
   if (!files.length) { toast("Tidak ada file audio yang valid"); return; }
   files.forEach((f, i) => {
+    while (state.localTracks.length >= MAX_LOCAL_TRACKS) {
+      const evicted = state.localTracks.shift();
+      if (evicted && localUrls.has(evicted.src)) { localUrls.delete(evicted.src); URL.revokeObjectURL(evicted.src); }
+    }
+    const src = URL.createObjectURL(f);
+    localUrls.add(src);
     state.localTracks.push({
       id: `local_${Date.now()}_${i}`,
       title: f.name.replace(/\.[^.]+$/, ""),
       artist: "File lokal",
-      src: URL.createObjectURL(f),
+      src,
       dur: 0,
       seed: 1,
     });

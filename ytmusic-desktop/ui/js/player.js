@@ -8,9 +8,12 @@ export const store = {
   history: JSON.parse(localStorage.getItem('history') || '[]'),
   shuffle: false,
   repeat: 'off',          // off | all | one
+  radio: false,           // radio mode: auto-refill via upnext
   seeking: false,
   muted: false,
   lastVol: Number(localStorage.getItem('vol') || 80),
+  rate: Number(localStorage.getItem('rate') || 1),
+  sleepMin: 0,            // active sleep timer minutes (0 = off)
   loading: false,
 };
 
@@ -44,6 +47,20 @@ function updateArt() {
   document.getElementById('repeatBtn').classList.toggle('on', store.repeat !== 'off');
   document.getElementById('shuffleBtn').classList.toggle('on', store.shuffle);
 }
+function updateSleepUI() {
+  const b = document.getElementById('sleepBtn');
+  if (!b) return;
+  const on = store.sleepMin > 0;
+  b.classList.toggle('on', on);
+  b.textContent = on ? String(store.sleepMin) : '🌙';
+  b.title = on ? `Sleep timer: ${store.sleepMin} menit (klik utk ubah)` : 'Sleep timer (off)';
+}
+function updateRateUI() {
+  const b = document.getElementById('rateBtn');
+  if (!b) return;
+  b.textContent = store.rate + '×';
+  b.title = 'Kecepatan putar: ' + store.rate + '×';
+}
 function setLoading(on) {
   store.loading = on;
   playBtn.classList.toggle('loading', on);
@@ -51,8 +68,7 @@ function setLoading(on) {
 }
 
 export async function loadStream(song) {
-  if (song.streamUrl) return song.streamUrl;
-  if (song.url && song.url.startsWith('spotdl://')) return song.url;
+  if (song.url && (song.url.startsWith('spotdl://') || song.url.startsWith('http://127.0.0.1:'))) return song.url;
   const r = await window.api.stream(song.id);
   return r.url;
 }
@@ -98,6 +114,80 @@ export function playAt(list, i) {
   store.queue = list.slice();
   store.index = i;
   playItem(i);
+}
+
+// --- queue management ---
+export function moveQueue(from, to) {
+  if (from < 0 || from >= store.queue.length || to < 0 || to >= store.queue.length || from === to) return;
+  const [it] = store.queue.splice(from, 1);
+  store.queue.splice(to, 0, it);
+  if (store.index === from) store.index = to;
+  else if (from < store.index && to >= store.index) store.index--;
+  else if (from > store.index && to <= store.index) store.index++;
+}
+export function removeFromQueue(i) {
+  if (i < 0 || i >= store.queue.length) return;
+  const wasCurrent = i === store.index;
+  store.queue.splice(i, 1);
+  if (wasCurrent) {
+    stopPlayback();
+    if (store.queue.length) {
+      store.index = Math.min(i, store.queue.length - 1);
+      playItem(store.index);
+    } else {
+      store.index = -1;
+      store.current = null;
+      audio.removeAttribute('src'); audio.load();
+      updateArt();
+    }
+  } else if (i < store.index) {
+    store.index--;
+  }
+}
+export function clearQueue() {
+  store.queue = [];
+  store.index = -1;
+  store.current = null;
+  store.radio = false;
+  stopPlayback();
+  audio.removeAttribute('src'); audio.load();
+  updateArt();
+}
+export function startRadio(list) {
+  if (!list || !list.length) return;
+  store.queue = list.slice();
+  store.index = 0;
+  store.radio = true;
+  playItem(0);
+}
+
+// --- sleep timer & playback speed ---
+let sleepHandle = null;
+export function setSleepTimer(minutes) {
+  clearSleepTimer();
+  if (!minutes || minutes <= 0) return;
+  store.sleepMin = minutes;
+  sleepHandle = setTimeout(() => {
+    stopPlayback();
+    toast(`Sleep timer: pemutaran berhenti (${minutes} mnt)`);
+    store.sleepMin = 0;
+    updateSleepUI();
+  }, minutes * 60000);
+  updateSleepUI();
+}
+export function clearSleepTimer() {
+  clearTimeout(sleepHandle);
+  sleepHandle = null;
+  store.sleepMin = 0;
+  updateSleepUI();
+}
+export function cycleRate() {
+  const rates = [1, 1.25, 1.5, 2];
+  const next = rates[(rates.indexOf(store.rate) + 1) % rates.length] || 1;
+  store.rate = next;
+  audio.playbackRate = next;
+  localStorage.setItem('rate', String(next));
+  updateRateUI();
 }
 
 async function ensureUpNext() {
@@ -181,7 +271,17 @@ export function bindUI() {
     setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
   });
 
+  audio.playbackRate = store.rate || 1;
+
   playBtn.addEventListener('click', toggle);
+  const rateBtn = document.getElementById('rateBtn');
+  if (rateBtn) rateBtn.addEventListener('click', cycleRate);
+  const sleepBtn = document.getElementById('sleepBtn');
+  if (sleepBtn) sleepBtn.addEventListener('click', () => {
+    const order = [0, 15, 30, 60];
+    const next = order[(order.indexOf(store.sleepMin) + 1) % order.length];
+    next ? setSleepTimer(next) : clearSleepTimer();
+  });
   document.getElementById('nextBtn').addEventListener('click', next);
   document.getElementById('prevBtn').addEventListener('click', prev);
   document.getElementById('shuffleBtn').addEventListener('click', toggleShuffle);
@@ -237,6 +337,8 @@ export function bindUI() {
   });
 
   updateArt();
+  updateSleepUI();
+  updateRateUI();
   pause();
   updateTime();
 }

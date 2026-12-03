@@ -6,7 +6,11 @@ contextBridge.exposeInMainWorld('api', {
   search: (q, kind) => ipcRenderer.invoke('search', q, kind),
   home: () => ipcRenderer.invoke('home'),
   explore: () => ipcRenderer.invoke('explore'),
-  stream: (videoId) => ipcRenderer.invoke('stream', videoId),
+  stream: async (videoId) => {
+    const r = await ipcRenderer.invoke('stream', videoId);
+    if (!r.ok) throw new Error(r.error || 'stream failed');
+    return r;
+  },
   upnext: (videoId) => ipcRenderer.invoke('upnext', videoId),
   album: (id) => ipcRenderer.invoke('album', id),
   playlist: (id) => ipcRenderer.invoke('playlist', id),
@@ -16,4 +20,5 @@ contextBridge.exposeInMainWorld('api', {
   download: (song) => ipcRenderer.invoke('download', song),
   downloads: () => ipcRenderer.invoke('downloads'),
   versions: () => ipcRenderer.invoke('versions'),
+  offline: () => ipcRenderer.invoke('offline'),
 });

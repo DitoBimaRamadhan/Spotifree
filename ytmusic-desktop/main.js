@@ -47,15 +47,46 @@ ipcMain.handle('explore', () => yt.getExploreShelves());
 // Cache resolved stream URLs and buffers. entry carries googlevideo URL.
 const streamUrlCache = new Map();
 const bufferCache = new Map(); // videoId -> Buffer
+const bufferOrder = [];        // LRU tracker
+const MAX_BUFFERED = 5;        // Keep max 5 tracks in RAM
 const STREAM_TTL = 30 * 60 * 1000;
+const MAX_STREAM_URLS = 200;   // cap resolved-URL cache (unbounded otherwise)
+
+function addStreamUrl(id, entry) {
+  streamUrlCache.set(id, entry);
+  while (streamUrlCache.size > MAX_STREAM_URLS) {
+    const oldest = streamUrlCache.keys().next().value;
+    streamUrlCache.delete(oldest);
+  }
+}
+
+function addToBuffer(id, buf) {
+  if (bufferCache.has(id)) return;
+  if (bufferOrder.length >= MAX_BUFFERED) {
+    const oldest = bufferOrder.shift();
+    bufferCache.delete(oldest);
+  }
+  bufferCache.set(id, buf);
+  bufferOrder.push(id);
+}
 
 ipcMain.handle('stream', async (_e, videoId) => {
   try {
+    // Wait for relay server to be ready if it's still starting
+    if (relayPort === 0) {
+      for (let i = 0; i < 20; i++) {
+        if (relayPort !== 0) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+    }
+    if (relayPort === 0) {
+      return { ok: false, error: 'audio relay tidak siap' };
+    }
     let entry = streamUrlCache.get(videoId);
     if (entry && Date.now() - entry.at > STREAM_TTL) { streamUrlCache.delete(videoId); entry = null; }
     if (!entry) {
       entry = { ...(await yt.getAudio(videoId)), at: Date.now() };
-      streamUrlCache.set(videoId, entry);
+      addStreamUrl(videoId, entry);
     }
     return { ok: true, ...entry, url: `http://127.0.0.1:${relayPort}/f/${videoId}` };
   } catch (e) {
@@ -76,6 +107,7 @@ ipcMain.handle('download', async (_e, song) => {
   catch (e) { return { ok: false, error: String(e?.message || e) }; }
 });
 ipcMain.handle('versions', () => ({ electron: process.versions.electron, node: process.versions.node }));
+ipcMain.handle('offline', () => getOfflineTracks());
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -103,11 +135,44 @@ function createWindow() {
 const http = require('node:http');
 let relayPort = 0;
 
+// Bundled offline audio (ui/assets/audio) — original synth tracks shipped with the app.
+const OFFLINE_AUDIO_DIR = path.join(__dirname, 'ui', 'assets', 'audio');
+const OFFLINE_META = [
+  { id: 'off_neon_horizon', title: 'Neon Horizon', file: 'neon-horizon.wav', artist: 'Spotifree Original' },
+  { id: 'off_midnight_drive', title: 'Midnight Drive', file: 'midnight-drive.wav', artist: 'Spotifree Original' },
+  { id: 'off_glass_garden', title: 'Glass Garden', file: 'glass-garden.wav', artist: 'Spotifree Original' },
+  { id: 'off_ember', title: 'Ember', file: 'ember.wav', artist: 'Spotifree Original' },
+  { id: 'off_crystal_falls', title: 'Crystal Falls', file: 'crystal-falls.wav', artist: 'Spotifree Original' },
+  { id: 'off_slow_motion', title: 'Slow Motion', file: 'slow-motion.wav', artist: 'Spotifree Original' },
+  { id: 'off_paper_moon', title: 'Paper Moon', file: 'paper-moon.wav', artist: 'Spotifree Original' },
+  { id: 'off_tidal', title: 'Tidal', file: 'tidal.wav', artist: 'Spotifree Original' },
+];
+function getOfflineTracks() {
+  if (!relayPort) return [];
+  const out = [];
+  for (const meta of OFFLINE_META) {
+    const file = meta.file || (meta.id.replace(/^off_/, '') + '.wav');
+    if (!fs.existsSync(path.join(OFFLINE_AUDIO_DIR, file))) continue;
+    out.push({ ...meta, duration: 0, thumb: '', src: `http://127.0.0.1:${relayPort}/a/${file}` });
+  }
+  return out;
+}
+
 function startRelay() {
   const server = http.createServer(async (req, res) => {
     try {
       const m = /^\/f\/([^/?#]+)/.exec(req.url || '');
-      if (!m) { res.writeHead(404); return res.end('not found'); }
+      if (!m) {
+        // bundled offline audio (ui/assets/audio)
+        const am = /^\/a\/([^/?#]+)/.exec(req.url || '');
+        if (!am) { res.writeHead(404); return res.end('not found'); }
+        const name = decodeURIComponent(am[1]);
+        const file = path.join(OFFLINE_AUDIO_DIR, name);
+        if (!file.startsWith(OFFLINE_AUDIO_DIR + path.sep) || !fs.existsSync(file)) { res.writeHead(404); return res.end('missing'); }
+        const buf = fs.readFileSync(file);
+        res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': buf.length, 'Access-Control-Allow-Origin': '*' });
+        return res.end(buf);
+      }
       const videoId = decodeURIComponent(m[1]);
       const entry = streamUrlCache.get(videoId);
       if (!entry) { res.writeHead(404); return res.end('no stream cached'); }
@@ -152,8 +217,9 @@ function startRelay() {
         const full = await fetch(entry.url, { headers: { Range: 'bytes=0-' } });
         if (full.ok) {
           const b = Buffer.from(await full.arrayBuffer());
-          bufferCache.set(videoId, b);
+          addToBuffer(videoId, b);
           // serve from the new buffer immediately
+          if (from >= b.length) { res.writeHead(416); return res.end(); }
           const slice = b.subarray(from, Math.min(from + CHUNK, b.length));
           res.writeHead(206, {
             'Content-Type': entry.mime || 'audio/mp4',
