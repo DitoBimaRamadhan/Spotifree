@@ -211,15 +211,39 @@ function startRelay() {
       const chunk = rm && rm[2] ? Number(rm[2]) - from + 1 : CHUNK;
       const to = from + Math.min(Math.max(chunk, 1), CHUNK) - 1;
 
-      const upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
+      let upstream;
+      try {
+        upstream = await fetch(entry.url, { headers: { Range: `bytes=${from}-${to}` } });
+      } catch {
+        res.writeHead(502); return res.end('upstream unreachable');
+      }
 
-      // 3. Fallback: if range rejected, download full file to buffer
+      // 3. Fallback: jika range ditolak upstream (403/410).
       if (!upstream.ok && (upstream.status === 403 || upstream.status === 410)) {
+        // (a) coba sekali dengan jendela kecil — sebagian 403 hanya utk rentang lebar.
+        const smallTo = Math.min(from + 65535, to);
+        if (smallTo > from) {
+          try {
+            const small = await fetch(entry.url, { headers: { Range: `bytes=${from}-${smallTo}` } });
+            if (small.ok) {
+              const sbody = Buffer.from(await small.arrayBuffer());
+              const stotal = small.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
+              res.writeHead(206, {
+                'Content-Type': entry.mime || 'audio/mp4',
+                'Accept-Ranges': 'bytes',
+                'Content-Length': String(sbody.byteLength),
+                'Content-Range': `bytes ${from}-${from + sbody.byteLength - 1}/${stotal}`,
+                'Access-Control-Allow-Origin': '*',
+              });
+              return res.end(sbody);
+            }
+          } catch {}
+        }
+        // (b) unduh penuh sekali & simpan ke buffer utk request berikut.
         const full = await fetch(entry.url, { headers: { Range: 'bytes=0-' } });
         if (full.ok) {
           const b = Buffer.from(await full.arrayBuffer());
           addToBuffer(videoId, b);
-          // serve from the new buffer immediately
           if (from >= b.length) { res.writeHead(416); return res.end(); }
           const slice = b.subarray(from, Math.min(from + CHUNK, b.length));
           res.writeHead(206, {
@@ -231,18 +255,41 @@ function startRelay() {
           });
           return res.end(slice);
         }
-        streamUrlCache.delete(videoId);
+        // Jangan hapus cache: kegagalan transien tak boleh merusak track permanen.
         res.writeHead(502); return res.end('upstream ' + upstream.status);
       }
 
       if (!upstream.ok) { res.writeHead(502); return res.end('upstream ' + upstream.status); }
+
+      const cr = upstream.headers.get('content-range');
+
+      // Upstream mengabaikan Range (200 penuh) -> simpan utuh ke buffer sekali,
+      // lalu layani dari buffer agar request range berikut konsisten.
+      if (upstream.status === 200 || !cr) {
+        const b = Buffer.from(await upstream.arrayBuffer());
+        addToBuffer(videoId, b);
+        if (from >= b.length) { res.writeHead(416); return res.end(); }
+        const slice = b.subarray(from, Math.min(from + CHUNK, b.length));
+        res.writeHead(206, {
+          'Content-Type': entry.mime || 'audio/mp4',
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes ${from}-${from + slice.length - 1}/${b.length}`,
+          'Content-Length': String(slice.length),
+          'Access-Control-Allow-Origin': '*',
+        });
+        return res.end(slice);
+      }
+
+      // 206 parsial dari upstream — hormati offset aktual yang diberikan.
+      const actualStart = Number(cr.match(/bytes (\d+)-\d+\//)?.[1]);
+      const total = cr.match(/\/(\d+)/)?.[1] || '*';
+      const start = Number.isFinite(actualStart) ? actualStart : from;
       const body = Buffer.from(await upstream.arrayBuffer());
-      const total = upstream.headers.get('content-range')?.match(/\/(\d+)/)?.[1] || '*';
       res.writeHead(206, {
         'Content-Type': entry.mime || 'audio/mp4',
         'Accept-Ranges': 'bytes',
         'Content-Length': String(body.byteLength),
-        'Content-Range': `bytes ${from}-${from + body.byteLength - 1}/${total}`,
+        'Content-Range': `bytes ${start}-${start + body.byteLength - 1}/${total}`,
         'Access-Control-Allow-Origin': '*',
       });
       res.end(body);

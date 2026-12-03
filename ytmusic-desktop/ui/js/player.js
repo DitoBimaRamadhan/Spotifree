@@ -79,6 +79,7 @@ export async function playSong(song, opts = {}) {
   if (same && audio.src && !audio.paused && !opts.force) return; // already playing
   if (same && opts.togglePause) { toggle(); return; }
   store.current = song;
+  song.__retried = false; // retry sekali tersedia per percobaan putar
   updateArt();
   pushHistory(song);
   if (same && audio.src && opts.force) audio.currentTime = 0;
@@ -267,6 +268,22 @@ export function bindUI() {
   audio.addEventListener('ended', () => advance());
   audio.addEventListener('error', () => {
     if (!store.current) return;
+    const s = store.current;
+    // Retry sekali dengan resolve segar sebelum menyerah-skip — tahan URL basi/
+    // kegagalan transien serangan?.
+    if (!s.__retried) {
+      s.__retried = true;
+      toast('Gagal memutar, mencoba lagi…');
+      loadStream(s).then((url) => {
+        if (store.current !== s) return;
+        if (audio.src !== url) audio.src = url;
+        audio.play().catch(() => {});
+      }).catch(() => {
+        toast('Gagal memutar, lanjut lagu berikutnya…');
+        setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
+      });
+      return;
+    }
     toast('Gagal memutar, lanjut lagu berikutnya…');
     setTimeout(() => { if (store.queue.length) next(); else stopPlayback(); }, 400);
   });
