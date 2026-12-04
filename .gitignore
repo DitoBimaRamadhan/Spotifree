@@ -31,3 +31,5 @@ rust/*/target/
 rust/*/pkg/nodejs/
 rust/*/pkg-web/
 rust/audit.jsonl
+ytmusic-desktop/src-tauri/target/
+ytmusic-desktop/src-tauri/gen/
