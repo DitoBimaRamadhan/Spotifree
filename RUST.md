@@ -50,9 +50,35 @@ cp pkg-web/util_rs.js pkg-web/util_rs_bg.wasm ../../js/wasm/
 
 Node `pkg/` (dipakai Electron) di-commit; `pkg-web/` & `target/` di-ignore.
 
-## Tidak diport (sengaja)
+## Migrasi penuh? — status & keputusan (16 unit)
 
-`ytmusic-desktop/lib/` (downloader/streamfile/ytmusic — network/I-O, sebagian
-dynamic-code/youtubei.js), `ytmusic-desktop/main.js`/`preload.js`/`smoke-*`,
-`js/app.js`/`audio.js`, `ytmusic-desktop/ui/js/`. Semua I-O/DOM-bound; port tak
-memberi percepatan & membawa risiko.
+Audit `rust-anything analyze --whole_app` + riset `rust/research/{electron,youtubei.js}.md`:
+
+| Unit | Status | Diport ke Rust? | Alasan |
+|---|---|---|---|
+| `js/stats/` | ready | ✅ `rust/stats-rs` | murni hitung |
+| `js/util/` | ready | ✅ `rust/util-rs` | murni format |
+| `ytmusic-desktop/lib/spotifyMatch.js` | (diekstrak) | ✅ `rust/match-rs` | hot loop scoring |
+| `js/wasm/` | caution | (sudah output Rust) | binding wasm |
+| `ytmusic-desktop/lib/rust-match/*` | caution | (sudah output Rust) | binding wasm node |
+| `desktop/main.js`, `desktop/scripts/` | ready | ❌ | repo **stale/redundan** (memory: Desktop merged → main) |
+| `js/app.js`, `audio.js`, `radio.js`, `data.js` | caution | ❌ | DOM/WebAudio/fetch — bukan hitung; `data.js` util murni sudah diport |
+| `ytmusic-desktop/ui/js/` | caution | ❌ | DOM render |
+| `ytmusic-desktop/main.js`, `preload.js` | caution/ready | ❌ | Electron IPC (butuh napi + rewrite) |
+| `ytmusic-desktop/smoke-*` | blocked/ready | ❌ | test script / dynamic-code |
+| `ytmusic-desktop/lib/downloader.js` `streamfile.js` | blocked | ❌ | I-O/network, dynamic-code |
+| `ytmusic-desktop/lib/ytmusic.js` | blocked | ❌ | dynamic-code + youtubei.js |
+
+**Keputusan riset (No-Go untuk rewrite penuh):**
+- **Electron → Rust**: Tauri v2 hanya men-*reuse* web UI; shell+IPC harus di-rewrite,
+  dan youtubei.js/yt-dlp tetap sidecar. Tidak menghapus JS. **No-Go** bila target
+  "seluruh app di Rust termasuk UI" (rewrite egui/iced penuh, tanpa gain fungsional).
+  Keep Electron.
+- **youtubei.js → Rust**: **tidak ada crate Rust yang setara**. Reimplementasi =
+  reverse-engineering greenfield (endpoint InnerTube, protobuf per-client, boot session,
+  decipher URL streaming `nsig/sig` — fragile, bergerak). Effort minggu-bulan, beban
+  maintenance permanen. **No-Go** — keep sebagai sidecar; port hanya hot loop (sudah).
+
+**Simpulan:** yang diport (match/stats/util) adalah **seluruh logika murni yang
+bernilai & feasible** tanpa MSVC (napi) dan tanpa rewrite penetruktif. Sisanya lapisan
+platform (Electron, youtubei.js, DOM/WebAudio) — bukan target port.
