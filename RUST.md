@@ -83,27 +83,18 @@ Audit `rust-anything analyze --whole_app` + riset `rust/research/{electron,youtu
 bernilai & feasible** tanpa MSVC (napi) dan tanpa rewrite penetruktif. Sisanya lapisan
 platform (Electron, youtubei.js, DOM/WebAudio) — bukan target port.
 
-## Transformasi Tauri v2 (sedang berjalan)
+## Transformasi Tauri v2 (dieksperimen, kemudian dihentikan)
 
-Langkah lanjutan (atas keputusan user): pindahkan shell desktop ke **Tauri v2**
-(backend Rust) sambil mempertahankan renderer web (UI ala Spotify) & logika
-`youtubei.js` sebagai sidecar Node. Status:
+Dicoba: pindahkan shell desktop ke Tauri v2 (backend Rust) sambil mempertahankan
+renderer web & `youtubei.js` sebagai sidecar Node. 
 
-- ✅ **Gate toolchain**: `cargo check`/`build` Tauri v2 sukses dgn toolchain
-  gnu+MinGW (tanpa MSVC). Binary PE32+ terbangun.
-- ✅ **Backend Rust** (`src-tauri/src/main.rs`): 15 commands (`suggest/search/home/
-  explore/stream/upnext/album/playlist/artist/lyrics/importPlaylist/download/downloads/
-  versions/offline`) → forward ke sidecar via JSON-RPC over stdio.
-- ✅ **Sidecar Node** (`src-tauri/sidecar.cjs`): wrap `lib/*.js` existing
-  (ytmusic/downloader/streamfile/spotifyImport) + relay audio server + offline tracks.
-  Terverifikasi: `versions`, `offline`, `stream` (balas relay URL + mime).
-- ✅ **Bridge UI** (`ui/tauri-bridge.js`): mendefinisikan `window.api` di atas
-  `window.__TAURI__.core.invoke` (`withGlobalTauri`). No-op saat berjalan di Electron
-  (dev) — preload bridge tetap dipakai.
-- ✅ **Streaming end-to-end**: smoke-e2e (search→stream→probe 206) sukses.
-- ⏸ **Belum**: verifikasi GUI WebView2 (render/bridge) — butuh WebDriver/uji manual;
-  packaging installer Tauri; menghapus Electron.
+**Gate toolchain**: `cargo check`/`build` Tauri v2 sukses dgn gnu+MinGW; binary
+release 36MB; sidecar `stream`/`versions`/`offline` terverifikasi.
 
-Catatan: `http.maxHeaderSize` read-only di Node 26 (patch gagal set, tapi agent
-undici 256KB tetap aktif via dispatcher). `InnertubeError: PlayerErrorCommand`
-sebagian video = isu parser youtubei.js, bukan regresi transformasi.
+**Dihentikan (dikeluarkan dari repo)**: verifikasi render GUI WebView2 masih hitam
+(blokir), sementara Electron stabil sudah diverifikasi (stream audio/mp4 probe 206,
+semua lagu). Transformasi besar berisiko menghancurkan streaming yang berfungsi
+tanpa keuntungan fungsional → **keep Electron**.
+
+Sisa catatan asli: `http.maxHeaderSize` read-only di Node 26; `InnertubeError:
+PlayerErrorCommand` sebagian video = isu parser youtubei.js.
