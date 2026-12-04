@@ -7,7 +7,7 @@ Hot loop & util murni diport ke Rust via `rust-anything`, dibangun sbg modul
 
 | Crate | Unit asal | Ekspor | Verifikasi |
 |---|---|---|---|
-| `rust/match-rs` | `ytmusic-desktop/match/spotifyMatch.js` | `score` (pencocokan judul/artis/durasi Spotify→YT) | 109/109 kasus, 1.24× lebih cepat |
+| `rust/match-rs` | `ytmusic-desktop/lib/spotifyMatch.js` | `score` (pencocokan judul/artis/durasi Spotify→YT) | 109/109 kasus, 1.24× lebih cepat |
 | `rust/util-rs` | `js/util/format.js` | `coverStyle`, `initials`, `fmtTime`, `core` | 48/48 |
 | `rust/stats-rs` | `js/stats/tally.js` | `tally`, `topTrackIds`, `recentTracks`, `wrappedData` | 292/292 |
 
@@ -16,8 +16,12 @@ Semua lolos `rust-anything gate` (fmt, clippy -D warnings, cargo test, tanpa
 
 ## Bagaimana terhubung
 
-- **Electron** (`ytmusic-desktop/match/spotifyMatch.js`): `require('../../rust/match-rs/index.cjs')`
-  → `score` native. Fallback ke implementasi JS bila crate/`pkg/` tidak ada.
+- **Electron** (`ytmusic-desktop/lib/spotifyMatch.js`): memakai salinan embedded
+  `ytmusic-desktop/lib/rust-match/` (index.cjs + pkg/match_rs.js + wasm) → `score` native.
+  Fallback ke implementasi JS bila salinan tidak ada.
+  *Catatan:* salinan `lib/rust-match/` harus sinkron dengan `rust/match-rs` (proses
+  `npm run dist` TIDAK otomatis menyalin; ulangi `cp ../rust/match-rs/{index.cjs} pkg/...`
+  ke `lib/rust-match/` setelah rebuild `rust/match-rs`).
 - **Browser** (`js/util/format.js`, `js/stats/tally.js`): impor `js/wasm/util_rs.js` /
   `js/wasm/stats_rs.js` (output `wasm-bindgen --target web`) + `init({module_or_path})`.
   Argumen/return lewat `JSON.stringify`/`JSON.parse` (binding rust-anything memakai
@@ -26,8 +30,8 @@ Semua lolos `rust-anything gate` (fmt, clippy -D warnings, cargo test, tanpa
 
 ## Verifikasi wiring (terauto)
 
-- **Electron**: smoke test asli menjalankan `spotifyImport → match/spotifyMatch
-  → rust/match-rs` di dalam runtime Electron dgn mock `searchFn` (tanpa jaringan):
+- **Electron**: smoke test asli menjalankan `spotifyImport → lib/spotifyMatch
+  → lib/rust-match` di dalam runtime Electron dgn mock `searchFn` (tanpa jaringan):
   `score` native (1 / 0.75), `matchTrack` cocok, `importSpotifyPlaylist` handling
   non-link → semua pass.
 - **Browser**: Playwright memuat `app.html`; kedua `.wasm` (util+stats) diambil

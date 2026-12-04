@@ -86,7 +86,7 @@ async function fetchRest(kind, id, token, from) {
 }
 
 // --- matching (pure core extracted to spotifyMatch.js) ---
-const { matchTrack } = require('../match/spotifyMatch.js');
+const { matchTrack } = require('./spotifyMatch.js');
 
 async function importSpotifyPlaylist(text, searchFn, onProgress) {
   const ref = await resolveLink(String(text).trim());

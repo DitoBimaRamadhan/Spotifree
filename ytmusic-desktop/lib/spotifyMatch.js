@@ -1,6 +1,6 @@
 // lib/spotifyMatch.js — pure title/artist/duration scoring for Spotify→YT mapping.
-// Prefers the native Rust implementation (wasm) from `../../rust/match-rs`; falls back
-// to this JS implementation when the crate/build is not present.
+// Prefers the native Rust implementation (wasm) from `./rust-match` (embedded copy of
+// rust/match-rs); falls back to this JS implementation when the crate/build is absent.
 
 const VERSION_WORDS = ['remix', 'live', 'acoustic', 'instrumental', 'karaoke', 'cover', 'sped up', 'slowed', 'lofi', 'lo-fi', 'nightcore', 'remaster'];
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -30,9 +30,9 @@ const MATCH_MIN = 0.55;
 // Prefer native Rust score when available.
 let score = scoreJS;
 try {
-  const native = require('../../rust/match-rs/index.cjs');
+  const native = require('./rust-match/index.cjs');
   if (typeof native.score === 'function') score = native.score;
-} catch { /* crate not built — use JS fallback */ }
+} catch { /* crate not embedded — use JS fallback */ }
 
 async function matchTrack(want, searchFn) {
   const q = `${want.title.replace(/\s*[([].*?[)\]]/g, '')} ${want.artists[0] ?? ''}`.trim();
