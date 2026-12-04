@@ -1,0 +1,44 @@
+# Port Rust (wasm)
+
+Hot loop & util murni diport ke Rust via `rust-anything`, dibangun sbg modul
+**wasm-bindgen** (bukan napi — toolchain link di mesin ini hanya gnu+MinGW+wasm).
+
+## Crate
+
+| Crate | Unit asal | Ekspor | Verifikasi |
+|---|---|---|---|
+| `rust/match-rs` | `ytmusic-desktop/match/spotifyMatch.js` | `score` (pencocokan judul/artis/durasi Spotify→YT) | 109/109 kasus, 1.24× lebih cepat |
+| `rust/util-rs` | `js/util/format.js` | `coverStyle`, `initials`, `fmtTime`, `core` | 48/48 |
+| `rust/stats-rs` | `js/stats/tally.js` | `tally`, `topTrackIds`, `recentTracks`, `wrappedData` | 292/292 |
+
+Semua lolos `rust-anything gate` (fmt, clippy -D warnings, cargo test, tanpa
+`unsafe`, tanpa `panic!`/`unwrap` di jalur error).
+
+## Bagaimana terhubung
+
+- **Electron** (`ytmusic-desktop/match/spotifyMatch.js`): `require('../../rust/match-rs/index.cjs')`
+  → `score` native. Fallback ke implementasi JS bila crate/`pkg/` tidak ada.
+- **Browser** (`js/util/format.js`, `js/stats/tally.js`): impor `js/wasm/util_rs.js` /
+  `js/wasm/stats_rs.js` (output `wasm-bindgen --target web`) + `init({module_or_path})`.
+  Argumen/return lewat `JSON.stringify`/`JSON.parse` (binding rust-anything memakai
+  string JSON). Fallback JS bila wasm gagal dimuat.
+- `app.html` CSP: `connect-src 'self' https:` (perlu utk fetch wasm lokal).
+
+## Rebuild wasm web (setelah ubah `src/port.rs`)
+
+```sh
+cd rust/util-rs
+cargo build --release --target wasm32-unknown-unknown
+wasm-bindgen target/wasm32-unknown-unknown/release/util_rs.wasm --target web --out-dir pkg-web
+cp pkg-web/util_rs.js pkg-web/util_rs_bg.wasm ../../js/wasm/
+# ulangi utk stats-rs, match-rs (match hanya utk Electron: pakai `index.cjs` node output)
+```
+
+Node `pkg/` (dipakai Electron) di-commit; `pkg-web/` & `target/` di-ignore.
+
+## Tidak diport (sengaja)
+
+`ytmusic-desktop/lib/` (downloader/streamfile/ytmusic — network/I-O, sebagian
+dynamic-code/youtubei.js), `ytmusic-desktop/main.js`/`preload.js`/`smoke-*`,
+`js/app.js`/`audio.js`, `ytmusic-desktop/ui/js/`. Semua I-O/DOM-bound; port tak
+memberi percepatan & membawa risiko.

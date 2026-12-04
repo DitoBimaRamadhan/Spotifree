@@ -9,9 +9,13 @@ Electron, semua vanilla HTML/CSS/JS.
 index.html          web app statis (root) — ES module, audio via Jamendo/iTunes API + fallback offline
 css/style.css       style web (Spotify-like)
 js/                 logic web (app/audio/data)
+js/wasm/           modul Rust (wasm) utk util & stats — dimuat dgn fallback JS
+rust/              crate Rust (match/util/stats) — lihat RUST.md
 ytmusic-desktop/    app Electron utama — pemutar YouTube Music (youtubei.js),
                     UI liquid glass ala Spotify, build installer Windows
 ```
+
+> Detail port Rust (wasm) — hot loop `score` + util/stats — ada di [RUST.md](RUST.md).
 
 ## Fitur utama (ytmusic-desktop v1.5.0)
 
