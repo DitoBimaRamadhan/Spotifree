@@ -2,7 +2,10 @@
 // Spotifree - riwayat & statistik dengarkan
 // Catat tiap lagu yang diputar ke localStorage (sf_history), lalu
 // agregasi jadi ringkasan: top artis/lagu, menit diputar, Wrapped.
+// Logic hitung murni di stats/tally.js (portable → Rust).
 // ============================================================
+
+import { tally, topTrackIds, recentTracks as recent, wrappedData as wrapped } from "./stats/tally.js";
 
 const KEY = "sf_history";
 const MAX_LOG = 3000;
@@ -13,6 +16,11 @@ if (!Array.isArray(log)) log = [];
 let active = null; // entri lagu yang sedang diputar
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch {} }
+
+function entriesSince(ms) {
+  const cut = Date.now() - ms;
+  return log.filter(e => e.start >= cut);
+}
 
 // Dipanggil saat lagu mulai diputar → finalkan entri lama, buka entri baru.
 export function trackPlay(t) {
@@ -39,63 +47,16 @@ export function flushActive(sec) {
   active = null;
 }
 
-function entriesSince(ms) {
-  const cut = Date.now() - ms;
-  return log.filter(e => e.start >= cut);
-}
-
-function tally(list) {
-  const artists = {}, tracks = {};
-  let seconds = 0;
-  for (const e of list) {
-    seconds += e.seconds || 0;
-    if (e.artist) artists[e.artist] = (artists[e.artist] || 0) + 1;
-    if (e.title) {
-      const k = e.title + "\u0000" + e.artist;
-      tracks[k] = (tracks[k] || 0) + 1;
-    }
-  }
-  const topArtists = Object.entries(artists)
-    .map(([name, plays]) => ({ name, plays }))
-    .sort((a, b) => b.plays - a.plays).slice(0, 8);
-  const topTracks = Object.entries(tracks)
-    .map(([k, plays]) => {
-      const i = k.indexOf("\u0000");
-      return { title: k.slice(0, i), artist: k.slice(i + 1), plays };
-    })
-    .sort((a, b) => b.plays - a.plays).slice(0, 10);
-  return { seconds, plays: list.length, topArtists, topTracks };
-}
-
 // ms = jendela waktu (mis. 30 hari); 0/undefined = semua waktu.
-export function getStats(ms) { return tally(ms ? entriesSince(ms) : log); }
+export function getStats(ms) { return tally(ms ? entriesSince(log, ms) : log); }
 
 export function getTopTrackIds(ms, n) {
-  return (ms ? entriesSince(ms) : log)
-    .filter(e => e.seconds > 0)
-    .sort((a, b) => b.seconds - a.seconds)
-    .slice(0, n).map(e => e.id);
+  return topTrackIds(ms ? entriesSince(log, ms) : log, n);
 }
 
 // n lagu terakhir yang benar-benar diputar (distinct).
-export function recentTracks(n) {
-  const seen = new Set();
-  const out = [];
-  for (const e of [...log].reverse()) {
-    if (seen.has(e.id)) continue;
-    seen.add(e.id);
-    out.push(e);
-    if (out.length >= n) break;
-  }
-  return out;
-}
+export function recentTracks(n) { return recent(log, n); }
 
-export function wrappedData(year) {
-  const cut = new Date(year, 0, 1).getTime();
-  const logY = log.filter(e => e.start >= cut);
-  const t = tally(logY);
-  const secPerPlay = t.plays ? Math.round(t.seconds / t.plays) : 0;
-  return { ...t, secPerPlay, year, total: logY.length };
-}
+export function wrappedData(year) { return wrapped(log, year); }
 
 export function historyCount() { return log.length; }

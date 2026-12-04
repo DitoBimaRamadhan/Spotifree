@@ -7,6 +7,9 @@
 // Client ID demo Jamendo (dipakai Jamendo untuk contoh publik).
 const JAMENDO_CLIENT_ID = "581c706d";
 
+// coverStyle/initials/fmtTime: native Rust via util/format.js (fallback JS di sana).
+export { coverStyle, initials, fmtTime } from "./util/format.js";
+
 // Katalog offline fallback — diputar via generator sintetis WebAudio
 // (audio.js) saat API Jamendo tidak tersedia / key tidak valid.
 const LOCAL_CATALOG = [
@@ -125,25 +128,6 @@ export const CATALOG = {
     { id: "pl3", title: "Perjalanan Malam", desc: "Soundtrack untuk berkendara", coverSeed: 3 },
   ],
 };
-
-export function coverStyle(seed) {
-  // gradien deterministik dari seed, dipakai saat gambar tidak tersedia
-  let a = Number(seed) || 0;
-  const r = () => { a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); return (t >>> 0) / 4294967296; };
-  const h1 = Math.floor(r() * 360);
-  const h2 = (h1 + 40) % 360;
-  return `background: linear-gradient(135deg, hsl(${h1},45%,38%), hsl(${h2},42%,26%));`;
-}
-
-export function initials(name) {
-  return (name || "SF").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-}
-
-export function fmtTime(sec) {
-  if (!Number.isFinite(sec) || sec < 0) return "0:00";
-  const s = Math.floor(sec % 60);
-  return `${Math.floor(sec / 60)}:${s.toString().padStart(2, "0")}`;
-}
 
 export function shuffle(arr) {
   const a = arr.slice();

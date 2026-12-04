@@ -24,3 +24,10 @@ ytmusic-desktop/ui-playtest*.mjs
 ytmusic-desktop/ui-relayprobe.mjs
 ytmusic-desktop/ui-schemetest.mjs
 ytmusic-desktop/.tmp/
+
+# Rust toolchain (local) & build artifacts
+.tools/
+rust/*/target/
+rust/*/pkg/nodejs/
+rust/*/pkg-web/
+rust/audit.jsonl

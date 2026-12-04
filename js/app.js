@@ -203,8 +203,8 @@ function madeForYouTracks() {
 
 async function homeView() {
   const [chill, newRel] = await Promise.all([fetchMusicTracks("chill"), fetchMusicTracks("new releases")]);
-  let recentTracks = cacheTracks(chill);
-  if (!recentTracks.length) recentTracks = cacheTracks(localTracks(""));
+  let homeTracks = cacheTracks(chill);
+  if (!homeTracks.length) homeTracks = cacheTracks(localTracks(""));
   const madePlaylists = CATALOG.playlists;
   let releases = cacheTracks(newRel);
   if (!releases.length) releases = cacheTracks(shuffle(localTracks("")));
@@ -246,7 +246,7 @@ async function homeView() {
         <div class="card-title">${esc(t.title)}</div>
         <div class="card-sub">${esc(t.artist)}</div></a>`;
     }).join("")}</div>`) : ""}
-    ${section("Baru Dilihat", `<div class="grid wide">${recentTracks.slice(0, 6).map(t => {
+    ${section("Baru Dilihat", `<div class="grid wide">${homeTracks.slice(0, 6).map(t => {
       return `<a class="card" href="#/track/${esc(t.id)}">
         <div class="cover" style="${coverStyle(t.seed)}">${t.cover ? `<img src="${esc(t.cover)}" alt="${esc(t.title)}">` : initials("SF")}</div>
         <div class="card-title">${esc(t.title)}</div>

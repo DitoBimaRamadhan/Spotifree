@@ -1,0 +1,44 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "ytmusic-desktop/match/",
+  "language": "ts",
+  "kind": "wasm",
+  "crate_name": "match-rs",
+  "exports": [
+    {
+      "name": "score",
+      "file": "ytmusic-desktop/match/spotifyMatch.js",
+      "line": 15,
+      "params": [
+        {
+          "name": "want",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "got",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "matchTrack",
+      "file": "ytmusic-desktop/match/spotifyMatch.js",
+      "line": 29,
+      "reason": "calls its parameter `searchFn`: a function value cannot cross the bridge"
+    }
+  ],
+  "end_state": "bindings"
+}

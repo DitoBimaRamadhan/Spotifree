@@ -1,0 +1,292 @@
+{"fn":"tally","args":[[]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[]},"post":true}
+{"fn":"tally","args":[{"a":"b"}],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[{}],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[true],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":["x"],"ok":{"seconds":0,"plays":1,"topArtists":[],"topTracks":[]},"post":true}
+{"fn":"tally","args":[{"a":{"b":"c"}}],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[null],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[0],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[["a",1]],"ok":{"seconds":0,"plays":2,"topArtists":[],"topTracks":[]},"post":true}
+{"fn":"tally","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"list is not iterable","error_type":"TypeError","post":true}
+{"fn":"tally","args":[[3,1,2]],"ok":{"seconds":0,"plays":3,"topArtists":[],"topTracks":[]},"post":true}
+{"fn":"topTrackIds","args":[null,{}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],null],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[null,"x"],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[["a",1],true],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[["a",1],{"a":{"b":"c"}}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[["a",1],{"a":"b"}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[0,["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,["a",1]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],0],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,null],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,true],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],true],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],["a",1]],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,[]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[["a",1],[]],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x","x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],{}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[null,{"a":{"b":"c"}}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],{"a":{"b":"c"}}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[null,{"a":"b"}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[["a",1],{}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[["a",1],["a",1]],"ok":[],"post":true}
+{"fn":"topTrackIds","args":["x",["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[["a",1],null],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[[],{"a":"b"}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":["x",[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x",null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],[]],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[["a",1],"x"],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"a":{"b":"c"}},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,0],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[true,{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["x","X"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[],"x"],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[["a",1],0],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[{"a":"b"},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[0,[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":["X","x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[[3,1,2],{}],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[null,{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"topTrackIds","args":[null,[3,1,2]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],true],"ok":[],"post":true}
+{"fn":"recentTracks","args":[null,0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[["a",1],0],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[true,[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[0,"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[["a",1],{"a":{"b":"c"}}],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[["a",1],"x"],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[true,{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[["a",1],true],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[{},["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",{"a":{"b":"c"}}],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[0,{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{},[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[0,{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],["a",1]],"ok":[],"post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],"x"],"ok":[],"post":true}
+{"fn":"recentTracks","args":[0,{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],{}],"ok":[],"post":true}
+{"fn":"recentTracks","args":[true,{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[0,true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",0],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[["a",1],["a",1]],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[{"a":"b"},0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[["a",1],null],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[{"a":"b"},"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{},null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[0,null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["X","x"],"ok":["X"],"post":true}
+{"fn":"recentTracks","args":[[],[]],"ok":[],"post":true}
+{"fn":"recentTracks","args":[["a",1],[]],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[[],{"a":"b"}],"ok":[],"post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[0,0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",null],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[null,[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",["a",1]],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[0,["a",1]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x","x"],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[["a",1],{"a":"b"}],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[{},true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{},0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{},{"a":{"b":"c"}}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",[]],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":["x",{}],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[{"a":"b"},{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":["x",true],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[0,[]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":"b"},null],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[null,true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[["a",1],{}],"ok":[1],"post":true}
+{"fn":"recentTracks","args":[{},{"a":"b"}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],{"a":{"b":"c"}}],"ok":[],"post":true}
+{"fn":"recentTracks","args":["x",{"a":"b"}],"ok":["x"],"post":true}
+{"fn":"recentTracks","args":[{},"x"],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],null],"ok":[],"post":true}
+{"fn":"recentTracks","args":[{},{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[],0],"ok":[],"post":true}
+{"fn":"recentTracks","args":[null,{}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"a":{"b":"c"}},0],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},true],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[[3,1,2],true],"ok":[2],"post":true}
+{"fn":"recentTracks","args":[true,{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"recentTracks","args":[true,[3,1,2]],"error":"log is not iterable","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,true],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":"b"},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":"b"},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],["a",1]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":["a",1],"total":0},"post":true}
+{"fn":"wrappedData","args":[true,"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],"x"],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":"x","total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":"b"},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],{"a":{"b":"c"}}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{"a":{"b":"c"}},"total":0},"post":true}
+{"fn":"wrappedData","args":[true,[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[true,{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],null],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":null,"total":0},"post":true}
+{"fn":"wrappedData","args":[{},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],"x"],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":"x","total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":"b"},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,["a",1]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],{"a":"b"}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{"a":"b"},"total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],{"a":{"b":"c"}}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{"a":{"b":"c"}},"total":0},"post":true}
+{"fn":"wrappedData","args":[true,{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[true,true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],null],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":null,"total":0},"post":true}
+{"fn":"wrappedData","args":["x",{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":"b"},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x","x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,0],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],["a",1]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":["a",1],"total":0},"post":true}
+{"fn":"wrappedData","args":[{},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,{"a":"b"}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":"b"},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,null],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],{"a":"b"}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{"a":"b"},"total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],[]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":[],"total":0},"post":true}
+{"fn":"wrappedData","args":[null,"x"],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":"b"},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],[]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":[],"total":0},"post":true}
+{"fn":"wrappedData","args":[null,{}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],0],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":0,"total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":"b"},"x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],0],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":0,"total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":"b"},{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],{}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{},"total":0},"post":true}
+{"fn":"wrappedData","args":[true,["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],true],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":true,"total":0},"post":true}
+{"fn":"wrappedData","args":[{"a":{"b":"c"}},0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[true,null],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,{"a":{"b":"c"}}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",{"a":"b"}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[],{}],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":{},"total":0},"post":true}
+{"fn":"wrappedData","args":[null,[]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[true,0],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x",["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{},{}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[true,{"a":{"b":"c"}}],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,["a",1]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[0,[]],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[["a",1],true],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":true,"total":0},"post":true}
+{"fn":"wrappedData","args":["X","x"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":["x","X"],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},true],"error":"log.filter is not a function","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[[3,1,2],true],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":true,"total":0},"post":true}
+{"fn":"wrappedData","args":[null,{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"wrappedData","args":[null,[3,1,2]],"error":"Cannot read properties of null (reading 'filter')","error_type":"TypeError","post":true}
+{"fn":"tally","args":[[]],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[]},"post":true}
+{"fn":"tally","args":[[{"id":"a","title":"Song A","artist":"Artist A","seconds":120},{"id":"b","title":"Song B","artist":"Artist B","seconds":60},{"id":"a","title":"Song A","artist":"Artist A","seconds":90}]],"ok":{"seconds":270,"plays":3,"topArtists":[{"name":"Artist A","plays":2},{"name":"Artist B","plays":1}],"topTracks":[{"title":"Song A","artist":"Artist A","plays":2},{"title":"Song B","artist":"Artist B","plays":1}]},"post":true}
+{"fn":"tally","args":[[{"id":"a","title":"Song A","artist":"Artist A","seconds":0},{"id":"b","title":"Song B","artist":"Artist B","seconds":0}]],"ok":{"seconds":0,"plays":2,"topArtists":[{"name":"Artist A","plays":1},{"name":"Artist B","plays":1}],"topTracks":[{"title":"Song A","artist":"Artist A","plays":1},{"title":"Song B","artist":"Artist B","plays":1}]},"post":true}
+{"fn":"tally","args":[[{"id":"a","title":"Song A","artist":"","seconds":30},{"id":"b","title":"","artist":"Artist B","seconds":40}]],"ok":{"seconds":70,"plays":2,"topArtists":[{"name":"Artist B","plays":1}],"topTracks":[{"title":"Song A","artist":"","plays":1}]},"post":true}
+{"fn":"tally","args":[[{"id":"1","title":"T","artist":"P","seconds":1},{"id":"2","title":"T","artist":"P","seconds":2},{"id":"3","title":"T","artist":"P","seconds":3},{"id":"4","title":"T","artist":"P","seconds":4},{"id":"5","title":"T","artist":"P","seconds":5},{"id":"6","title":"T","artist":"P","seconds":6},{"id":"7","title":"T","artist":"P","seconds":7},{"id":"8","title":"T","artist":"P","seconds":8},{"id":"9","title":"T","artist":"P","seconds":9},{"id":"10","title":"T","artist":"P","seconds":10},{"id":"11","title":"T","artist":"P","seconds":11},{"id":"12","title":"T","artist":"P","seconds":12}]],"ok":{"seconds":78,"plays":12,"topArtists":[{"name":"P","plays":12}],"topTracks":[{"title":"T","artist":"P","plays":12}]},"post":true}
+{"fn":"topTrackIds","args":[[{"id":"a","seconds":100},{"id":"b","seconds":50},{"id":"c","seconds":0}],2],"ok":["a","b"],"post":true}
+{"fn":"topTrackIds","args":[[{"id":"a","seconds":0},{"id":"b","seconds":0}],5],"ok":[],"post":true}
+{"fn":"topTrackIds","args":[[],3],"ok":[],"post":true}
+{"fn":"recentTracks","args":[[{"id":"a","seconds":1},{"id":"b","seconds":2},{"id":"a","seconds":3},{"id":"c","seconds":4}],2],"ok":[{"id":"c","seconds":4},{"id":"a","seconds":3}],"post":true}
+{"fn":"recentTracks","args":[[{"id":"a","seconds":1},{"id":"b","seconds":2}],10],"ok":[{"id":"b","seconds":2},{"id":"a","seconds":1}],"post":true}
+{"fn":"recentTracks","args":[[],1],"ok":[],"post":true}
+{"fn":"wrappedData","args":[[{"id":"a","title":"X","artist":"P","seconds":120,"start":1775000000000},{"id":"b","title":"Y","artist":"Q","seconds":60,"start":1690000000000}],2026],"ok":{"seconds":120,"plays":1,"topArtists":[{"name":"P","plays":1}],"topTracks":[{"title":"X","artist":"P","plays":1}],"secPerPlay":120,"year":2026,"total":1},"post":true}
+{"fn":"wrappedData","args":[[{"id":"a","title":"X","artist":"P","seconds":0,"start":1775000000000}],2026],"ok":{"seconds":0,"plays":1,"topArtists":[{"name":"P","plays":1}],"topTracks":[{"title":"X","artist":"P","plays":1}],"secPerPlay":0,"year":2026,"total":1},"post":true}
+{"fn":"wrappedData","args":[[],2026],"ok":{"seconds":0,"plays":0,"topArtists":[],"topTracks":[],"secPerPlay":0,"year":2026,"total":0},"post":true}

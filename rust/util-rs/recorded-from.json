@@ -1,0 +1,27 @@
+{
+  "unit": "js/util/",
+  "files": 1,
+  "fingerprint": "75d1dc07dfe5aa4d",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 48,
+  "cases_hash": "5e1e91bb24defb97",
+  "coverage": {
+    "lines": 25,
+    "reached": 25,
+    "files": [
+      {
+        "file": "js/util/format.js",
+        "lines": 25,
+        "reached": 25,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 48,
+  "dropped": 0,
+  "inapplicable": 0
+}
