@@ -24,6 +24,16 @@ Semua lolos `rust-anything gate` (fmt, clippy -D warnings, cargo test, tanpa
   string JSON). Fallback JS bila wasm gagal dimuat.
 - `app.html` CSP: `connect-src 'self' https:` (perlu utk fetch wasm lokal).
 
+## Verifikasi wiring (terauto)
+
+- **Electron**: smoke test asli menjalankan `spotifyImport → match/spotifyMatch
+  → rust/match-rs` di dalam runtime Electron dgn mock `searchFn` (tanpa jaringan):
+  `score` native (1 / 0.75), `matchTrack` cocok, `importSpotifyPlaylist` handling
+  non-link → semua pass.
+- **Browser**: Playwright memuat `app.html`; kedua `.wasm` (util+stats) diambil
+  HTTP 200, fungsi native return benar, tanpa console error (selain error API
+  Jamendo eksternal yang sudah ada & di-fallback).
+
 ## Rebuild wasm web (setelah ubah `src/port.rs`)
 
 ```sh
