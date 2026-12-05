@@ -45,6 +45,9 @@ struct App {
     searched: bool,
     history: Vec<serde_json::Value>, // riwayat putar sesi ini
     show_panel: Panel,
+    sleep_remain: i64,  // detik tersisa sleep timer; 0 = nonaktif
+    lyrics: String,     // lirik lagu aktif (kosong = belum dimuat)
+    lyrics_loading: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,6 +55,7 @@ enum Panel {
     Catalog,
     Stats,
     Queue,
+    Lyrics,
 }
 
 impl Default for App {
@@ -64,6 +68,9 @@ impl Default for App {
             searched: false,
             history: Vec::new(),
             show_panel: Panel::Catalog,
+            sleep_remain: 0,
+            lyrics: String::new(),
+            lyrics_loading: false,
         }
     }
 }
@@ -82,10 +89,39 @@ impl App {
 
     fn play_track(&mut self, t: Track) {
         self.history.push(track_log(&t));
+        self.lyrics.clear();
+        self.lyrics_loading = false;
         if let Some(p) = &mut self.player {
             p.set_queue(vec![t]);
             p.play();
         }
+    }
+
+    fn load_lyrics(&mut self) {
+        if self.lyrics_loading || !self.lyrics.is_empty() {
+            return;
+        }
+        let Some(t) = self.player.as_ref().and_then(|p| p.current().cloned()) else {
+            self.lyrics = "Belum ada lagu diputar.".into();
+            return;
+        };
+        self.lyrics_loading = true;
+        self.lyrics = "Mencari lirik…".into();
+        let url = format!(
+            "https://lrclib.net/api/get?artist_name={}&track_name={}",
+            urlencode(&t.artist),
+            urlencode(&t.title)
+        );
+        let body = reqwest::blocking::get(&url)
+            .ok()
+            .and_then(|r| r.text().ok())
+            .unwrap_or_default();
+        self.lyrics_loading = false;
+        if body.is_empty() {
+            self.lyrics = "Tidak ada lirik untuk lagu ini.".into();
+            return;
+        }
+        self.lyrics = body;
     }
 
     fn stats_panel(&mut self, ui: &mut egui::Ui) {
@@ -161,8 +197,31 @@ impl App {
     }
 }
 
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // sleep timer countdown
+        if self.sleep_remain > 0 {
+            self.sleep_remain -= 1;
+            if self.sleep_remain <= 0 {
+                self.sleep_remain = 0;
+                if let Some(p) = &mut self.player {
+                    p.pause();
+                }
+            }
+        }
         let playlist = self.player.as_ref().and_then(|p| p.current().cloned());
         egui::TopBottomPanel::top("player").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -229,6 +288,15 @@ impl eframe::App for App {
                         p.set_rate(rate);
                     }
                 }
+                // sleep timer
+                if self.sleep_remain > 0 {
+                    let m = self.sleep_remain.div_euclid(60);
+                    if ui.button(format!("😴 {m} mnt")).clicked() {
+                        self.sleep_remain = 0;
+                    }
+                } else if ui.button("😴").clicked() {
+                    self.sleep_remain = 15 * 60;
+                }
             });
         });
 
@@ -258,6 +326,10 @@ impl eframe::App for App {
                 if ui.selectable_label(self.show_panel == Panel::Queue, "Antrean").clicked() {
                     self.show_panel = Panel::Queue;
                 }
+                if ui.selectable_label(self.show_panel == Panel::Lyrics, "Lirik").clicked() {
+                    self.show_panel = Panel::Lyrics;
+                    self.load_lyrics();
+                }
             });
             match self.show_panel {
                 Panel::Stats => {
@@ -266,6 +338,17 @@ impl eframe::App for App {
                 }
                 Panel::Queue => {
                     self.queue_panel(ui);
+                    return;
+                }
+                Panel::Lyrics => {
+                    ui.heading("Lirik");
+                    if !self.lyrics.is_empty() {
+                        egui::ScrollArea::vertical().show(ui, |ui| {
+                            ui.label(&self.lyrics);
+                        });
+                    } else {
+                        ui.label("Klik Lirik untuk memuat.");
+                    }
                     return;
                 }
                 Panel::Catalog => {}

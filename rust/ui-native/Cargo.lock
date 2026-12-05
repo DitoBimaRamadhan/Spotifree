@@ -4043,7 +4043,7 @@ dependencies = [
 
 [[package]]
 name = "ui-native"
-version = "0.1.0"
+version = "1.5.0"
 dependencies = [
  "eframe",
  "match-rs",
