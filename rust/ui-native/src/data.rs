@@ -99,7 +99,10 @@ pub fn fetch_jamendo(query: &str) -> Vec<Track> {
 }
 
 pub fn fetch_itunes(query: &str) -> Vec<Track> {
-    let url = format!("https://itunes.apple.com/search?media=music&term={}&limit=24", query);
+    let url = format!(
+        "https://itunes.apple.com/search?media=music&term={}&limit=24",
+        query
+    );
     match reqwest::blocking::get(&url).and_then(|r| r.json::<ITunesResponse>()) {
         Ok(data) => data
             .results

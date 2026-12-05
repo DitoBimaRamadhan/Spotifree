@@ -1,14 +1,18 @@
 # ui-native — Spotifree Rust native UI
 
-Migrasi paksa UI penuh ke Rust (egui/eframe). v0.1 = fondasi.
+Migrasi paksa UI penuh ke Rust (egui/eframe). v0.2 = fondasi + reuse crate.
 
-## Status (v0.1)
+## Status (v0.2)
 
 - ✅ Jendela native (eframe/egui) — launch & berjalan di Windows (gnu+MinGW).
 - ✅ Data: port `js/data.js` → `src/data.rs` (`Track`, `local_tracks`,
   `fetch_jamendo`, `fetch_itunes`, `fetch_music`).
 - ✅ Pemutar: `src/player.rs` (rodio) — antrean, play/pause/next/prev,
   volume; stream URL (preview iTunes/Jamendo) via `reqwest` blocking.
+- ✅ **Reuse crate Rust terverifikasi** (rust-anything) via path-dependency:
+  - `util-rs::port::fmt_time` → durasi di daftar lagu.
+  - `match-rs::port::score` → skor kecocokan di hasil pencarian.
+  - `stats-rs::port::tally` → ringkasan (jumlah lagu/menit) di panel.
 - ✅ UI: panel atas (kontrol + volume), pencarian, daftar katalog lokal/hasil.
 
 ## Belum (TODO)

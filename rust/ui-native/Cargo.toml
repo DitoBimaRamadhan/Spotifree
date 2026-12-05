@@ -10,3 +10,6 @@ reqwest = { version = "0.12", features = ["blocking", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rodio = "0.19"
+util-rs = { path = "../util-rs" }
+stats-rs = { path = "../stats-rs" }
+match-rs = { path = "../match-rs" }

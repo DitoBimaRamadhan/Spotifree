@@ -1,11 +1,41 @@
 // Spotifree native (Rust/egui) — migrasi paksa UI full Rust.
-// v0.1: jendela + home (lokal), pencarian, antrean, kontrol pemutar.
+// v0.2: reuse crate Rust terverifikasi (util/stats/match) via modul `port`.
 mod data;
 mod player;
 
 use data::Track;
 use eframe::egui;
 use player::Player;
+
+// — file port Rust yang terverifikasi (rust-anything) —
+// util-rs: fmt_time/initials/cover_style; stats-rs: tally; match-rs: score.
+fn port_fmt_time(sec: u64) -> String {
+    util_rs::port::fmt_time(serde_json::json!(sec))
+        .map(|v| v.as_str().unwrap_or("").to_string())
+        .unwrap_or_else(|_| format!("{}s", sec))
+}
+
+// match-rs: score(want, got) -> serde 0..1
+fn port_score(want: &str, got: &str) -> f64 {
+    match_rs::port::score(serde_json::json!(want), serde_json::json!(got))
+        .map(|v| v.as_f64().unwrap_or(0.0))
+        .unwrap_or(0.0)
+}
+
+// stats-rs: tally(list) -> ringkasan (total putar, detik)
+fn port_tally(tracks: &[Track]) -> serde_json::Value {
+    let log: Vec<serde_json::Value> = tracks
+        .iter()
+        .map(|t| {
+            serde_json::json!({
+                "id": t.id, "title": t.title, "artist": t.artist,
+                "dur": t.dur, "provider": t.provider, "start": 0,
+                "seconds": t.dur,
+            })
+        })
+        .collect();
+    stats_rs::port::tally(serde_json::json!(log)).unwrap_or(serde_json::json!({}))
+}
 
 struct App {
     player: Option<Player>,
@@ -52,10 +82,14 @@ impl eframe::App for App {
                     }
                 }
                 if ui.button("⏮").clicked() {
-                    if let Some(p) = &mut self.player { p.prev(); }
+                    if let Some(p) = &mut self.player {
+                        p.prev();
+                    }
                 }
                 if ui.button("⏭").clicked() {
-                    if let Some(p) = &mut self.player { p.next(); }
+                    if let Some(p) = &mut self.player {
+                        p.next();
+                    }
                 }
                 match &playlist {
                     Some(t) => {
@@ -66,7 +100,10 @@ impl eframe::App for App {
                     }
                 }
                 let mut vol = self.player.as_ref().map_or(0.8, |p| p.volume);
-                if ui.add(egui::Slider::new(&mut vol, 0.0..=1.0).text("Vol")).changed() {
+                if ui
+                    .add(egui::Slider::new(&mut vol, 0.0..=1.0).text("Vol"))
+                    .changed()
+                {
                     if let Some(p) = &mut self.player {
                         p.set_volume(vol);
                     }
@@ -78,7 +115,11 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.heading("Spotifree");
                 ui.separator();
-                ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Cari lagu/artis...").desired_width(240.0));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.query)
+                        .hint_text("Cari lagu/artis...")
+                        .desired_width(240.0),
+                );
                 if ui.button("Cari").clicked() {
                     self.do_search();
                 }
@@ -86,7 +127,11 @@ impl eframe::App for App {
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading(if self.searched { "Hasil Pencarian" } else { "Katalog Lokal" });
+            ui.heading(if self.searched {
+                "Hasil Pencarian"
+            } else {
+                "Katalog Lokal"
+            });
             let list: Vec<Track> = if self.searched {
                 self.results.clone()
             } else {
@@ -101,7 +146,15 @@ impl eframe::App for App {
                                 p.play();
                             }
                         }
-                        ui.label(format!("{} — {}", t.title, t.artist));
+                        let mut label =
+                            format!("{} — {} ({})", t.title, t.artist, port_fmt_time(t.dur));
+                        if self.searched {
+                            let s = port_score(&self.query, &t.title);
+                            if s > 0.0 {
+                                label.push_str(&format!("  skor {:.2}", s));
+                            }
+                        }
+                        ui.label(label);
                         if ui.small_button("Redio").clicked() {
                             // placeholder: antrean seed
                             if let Some(p) = &mut self.player {
@@ -111,6 +164,15 @@ impl eframe::App for App {
                     });
                 }
             });
+            ui.separator();
+            let tally = port_tally(&self.tracks);
+            let total = tally.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
+            let seconds = tally.get("seconds").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            ui.label(format!(
+                "Ringkasan (Rust): {} lagu, {} menit",
+                total,
+                (seconds / 60.0) as u64
+            ));
         });
     }
 }
@@ -120,5 +182,9 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_inner_size([900.0, 600.0]),
         ..Default::default()
     };
-    eframe::run_native("Spotifree", options, Box::new(|_cc| Ok(Box::new(App::default()))))
+    eframe::run_native(
+        "Spotifree",
+        options,
+        Box::new(|_cc| Ok(Box::new(App::default()))),
+    )
 }

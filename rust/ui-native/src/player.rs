@@ -36,7 +36,9 @@ impl Player {
     }
 
     pub fn play(&mut self) {
-        let Some(track) = self.current().cloned() else { return };
+        let Some(track) = self.current().cloned() else {
+            return;
+        };
         let handle = self._handle.clone();
         if track.src.is_empty() {
             // fallback: mainan sintetis tenar (bukan `- sum)
@@ -50,10 +52,7 @@ impl Player {
             let mut bytes = Vec::new();
             let _ = std::io::copy(&mut resp, &mut bytes);
             let reader = std::io::Cursor::new(bytes);
-            if let (Ok(decoder), Ok(sink)) = (
-                Decoder::new(reader),
-                Sink::try_new(&handle),
-            ) {
+            if let (Ok(decoder), Ok(sink)) = (Decoder::new(reader), Sink::try_new(&handle)) {
                 sink.set_volume(self.volume);
                 sink.append(decoder);
                 sink.play();
