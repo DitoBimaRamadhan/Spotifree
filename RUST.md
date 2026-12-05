@@ -98,3 +98,14 @@ tanpa keuntungan fungsional → **keep Electron**.
 
 Sisa catatan asli: `http.maxHeaderSize` read-only di Node 26; `InnertubeError:
 PlayerErrorCommand` sebagian video = isu parser youtubei.js.
+
+## Bersih-bersih (2026-12-05)
+
+- `ytmusic-desktop/src-tauri/` **dihapus** (1.9GB): sisa build Tauri dari
+  migrasi yang dibatalkan (commit `1bb2455`). Source-nya sudah dihapus dari git;
+  `target/` murni cache build mati, gitignored, tanpa referensi.
+- Verifikasi gate ketiga crate (match/util/stats) **hijau**: fmt + clippy
+  `-D warnings` + `cargo test` (3/3 masing-masing).
+- **Status final**: migrasi Rust selesai untuk seluruh unit portable (hot loop).
+  Sisanya No-Go terdocumentasi: Electron (shell/IPC) & youtubei.js (tidak ada
+  crate setara) — keep JS; port hanya hot loop (sudah).
