@@ -1,5 +1,7 @@
 // Pemutar — port dari js/audio.js (bagian murni; output via rodio)
 use crate::data::Track;
+use crate::synth::Synth;
+use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 
 pub struct Player {
@@ -62,8 +64,12 @@ impl Player {
         self.playing = true;
     }
 
-    fn play_synth(&self, _sink: &Sink, _seed: u64, _dur: u64) -> Result<(), String> {
-        // sintesis WebAudio asli tidak dipindahkan; fallback diam (placeholder).
+    fn play_synth(&self, sink: &Sink, seed: u64, dur: u64) -> Result<(), String> {
+        let synth = Synth::new(seed, dur as f64);
+        let samples = synth.render();
+        let buf = SamplesBuffer::new(1, synth.sample_rate(), samples);
+        sink.append(buf);
+        sink.play();
         Ok(())
     }
 

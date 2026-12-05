@@ -2,6 +2,7 @@
 // v0.2: reuse crate Rust terverifikasi (util/stats/match) via modul `port`.
 mod data;
 mod player;
+mod synth;
 
 use data::Track;
 use eframe::egui;
