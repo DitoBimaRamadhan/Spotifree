@@ -1,5 +1,6 @@
 // Spotifree native (Rust/egui) — migrasi paksa UI full Rust.
-// v0.2: reuse crate Rust terverifikasi (util/stats/match) via modul `port`.
+// v0.4: reuse crate Rust terverifikasi (util/stats/match) via modul `port`
+//        + view Statistik (tally native) + riwayat sesi.
 mod data;
 mod player;
 mod synth;
@@ -24,18 +25,16 @@ fn port_score(want: &str, got: &str) -> f64 {
 }
 
 // stats-rs: tally(list) -> ringkasan (total putar, detik)
-fn port_tally(tracks: &[Track]) -> serde_json::Value {
-    let log: Vec<serde_json::Value> = tracks
-        .iter()
-        .map(|t| {
-            serde_json::json!({
-                "id": t.id, "title": t.title, "artist": t.artist,
-                "dur": t.dur, "provider": t.provider, "start": 0,
-                "seconds": t.dur,
-            })
-        })
-        .collect();
+fn port_tally(log: &[serde_json::Value]) -> serde_json::Value {
     stats_rs::port::tally(serde_json::json!(log)).unwrap_or(serde_json::json!({}))
+}
+
+fn track_log(t: &Track) -> serde_json::Value {
+    serde_json::json!({
+        "id": t.id, "title": t.title, "artist": t.artist,
+        "dur": t.dur, "provider": t.provider, "start": 0,
+        "seconds": t.dur,
+    })
 }
 
 struct App {
@@ -44,6 +43,8 @@ struct App {
     query: String,
     results: Vec<Track>,
     searched: bool,
+    history: Vec<serde_json::Value>, // riwayat putar sesi ini
+    show_stats: bool,
 }
 
 impl Default for App {
@@ -54,6 +55,8 @@ impl Default for App {
             query: String::new(),
             results: Vec::new(),
             searched: false,
+            history: Vec::new(),
+            show_stats: false,
         }
     }
 }
@@ -68,6 +71,52 @@ impl App {
         }
         self.results = data::fetch_music(&q);
         self.searched = true;
+    }
+
+    fn play_track(&mut self, t: Track) {
+        self.history.push(track_log(&t));
+        if let Some(p) = &mut self.player {
+            p.set_queue(vec![t]);
+            p.play();
+        }
+    }
+
+    fn stats_panel(&mut self, ui: &mut egui::Ui) {
+        if self.history.is_empty() {
+            ui.label("Belum ada riwayat putar sesi ini.");
+            return;
+        }
+        let tally = port_tally(&self.history);
+        let seconds = tally.get("seconds").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let plays = tally.get("plays").and_then(|v| v.as_u64()).unwrap_or(0);
+        ui.label(format!("Sesi ini: {} putar · {} menit", plays, (seconds / 60.0) as u64));
+        ui.separator();
+        if let Some(artists) = tally.get("topArtists").and_then(|v| v.as_array()) {
+            if !artists.is_empty() {
+                ui.strong("Top Artis");
+                for a in artists.iter().take(5) {
+                    ui.label(format!(
+                        "{} — {} putar",
+                        a["name"].as_str().unwrap_or("—"),
+                        a["plays"].as_u64().unwrap_or(0)
+                    ));
+                }
+                ui.separator();
+            }
+        }
+        if let Some(tracks) = tally.get("topTracks").and_then(|v| v.as_array()) {
+            if !tracks.is_empty() {
+                ui.strong("Top Lagu");
+                for t in tracks.iter().take(8) {
+                    ui.label(format!(
+                        "{} — {} ({})",
+                        t["title"].as_str().unwrap_or("—"),
+                        t["artist"].as_str().unwrap_or(""),
+                        t["plays"].as_u64().unwrap_or(0)
+                    ));
+                }
+            }
+        }
     }
 }
 
@@ -128,6 +177,18 @@ impl eframe::App for App {
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                if ui.selectable_label(!self.show_stats, "Katalog").clicked() {
+                    self.show_stats = false;
+                }
+                if ui.selectable_label(self.show_stats, "Statistik").clicked() {
+                    self.show_stats = true;
+                }
+            });
+            if self.show_stats {
+                self.stats_panel(ui);
+                return;
+            }
             ui.heading(if self.searched {
                 "Hasil Pencarian"
             } else {
@@ -142,10 +203,7 @@ impl eframe::App for App {
                 for t in list {
                     ui.horizontal(|ui| {
                         if ui.button("▶").clicked() {
-                            if let Some(p) = &mut self.player {
-                                p.set_queue(vec![t.clone()]);
-                                p.play();
-                            }
+                            self.play_track(t.clone());
                         }
                         let mut label =
                             format!("{} — {} ({})", t.title, t.artist, port_fmt_time(t.dur));
@@ -166,14 +224,6 @@ impl eframe::App for App {
                 }
             });
             ui.separator();
-            let tally = port_tally(&self.tracks);
-            let total = tally.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
-            let seconds = tally.get("seconds").and_then(|v| v.as_f64()).unwrap_or(0.0);
-            ui.label(format!(
-                "Ringkasan (Rust): {} lagu, {} menit",
-                total,
-                (seconds / 60.0) as u64
-            ));
         });
     }
 }
