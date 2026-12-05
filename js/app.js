@@ -6,7 +6,7 @@
 // ============================================================
 import { CATALOG, fetchMusicTracks, defaultPlaylistTracks, localTracks, coverStyle, initials, fmtTime, shuffle } from "./data.js";
 import { Player } from "./audio.js";
-import { trackPlay, flushActive, getStats, wrappedData, getTopTrackIds, historyCount, recentTracks } from "./history.js";
+import { trackPlay, flushActive, getStats, wrappedData, getTopTrackIds, historyCount, recentTracks, historyEntries } from "./history.js";
 import { playRadio, newReleases } from "./radio.js";
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +56,16 @@ player.onNotify = (msg) => toast(msg);
 player.onChange = renderPlayer;
 // kreditkan detik yang benar-benar terputar sebelum lagu berganti
 player.onTrackEnd = (t, sec) => flushActive(t ? Math.max(0, sec) : 0);
+// autoplay: saat antrean habis & repeat=off, lanjutkan radio dari lagu terakhir
+player.onQueueEnd = async (lastTrack) => {
+  if (!lastTrack) return;
+  try {
+    const list = await playRadio(lastTrack);
+    if (!list || !list.length) return;
+    player.setQueue(list.map(t => ({ ...t })), 0, true);
+    toast("Autoplay: radio dilanjutkan");
+  } catch {}
+};
 
 let lastLogId = null;
 function syncHistory() {
@@ -103,6 +113,7 @@ const routes = {
   browse: browseView,
   stats: statsView,
   wrapped: wrappedView,
+  history: historyView,
 };
 
 function parseRoute() {
@@ -228,6 +239,7 @@ async function homeView() {
         <a class="chip" href="#/browse/rock">Rock</a>
         <a class="chip" href="#/stats">Statistik</a>
         <a class="chip" href="#/wrapped">Wrapped</a>
+        <a class="chip" href="#/history">Riwayat</a>
       </div>
       <a class="dl-banner" href="https://github.com/DitoBimaRamadhan/Spotifree/releases/latest" target="_blank" rel="noopener">
         <span class="dl-banner-ic">
@@ -457,6 +469,29 @@ async function wrappedView() {
       <div class="stat-card"><div class="sc-num">${w.secPerPlay}s</div><div class="sc-lbl">Rata-rata per putar</div></div>
     </div>
   `;
+}
+
+// ---------- Riwayat putar ----------
+function historyView() {
+  const entries = historyEntries(100).filter(e => e.title);
+  if (!entries.length) return emptyState("Belum ada riwayat putar. Putar lagu dulu.");
+  const rows = entries.map((e, i) => {
+    const t = trackCache.get(e.id) || { title: e.title, artist: e.artist || "" };
+    const when = new Date(e.start).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+    const mins = Math.max(1, Math.round((e.seconds || 0) / 60));
+    return `<div class="track">
+      <span class="track-num">${i + 1}</span>
+      <div class="track-info">
+        <div class="track-title">${esc(t.title)}</div>
+        <div class="track-artist">${esc(e.artist || "")}</div>
+      </div>
+      <button type="button" class="icon-btn mini" data-action="play-track" data-id="${esc(e.id)}" aria-label="Putar">
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <span class="track-dur">${mins} mnt · ${when}</span>
+    </div>`;
+  }).join("");
+  return section("Riwayat Putar", `<div class="tracklist">${rows}</div>`);
 }
 
 // ---------- pencarian (API) ----------
@@ -736,6 +771,7 @@ function renderQueue() {
       <button type="button" class="icon-btn mini" data-qa="remove" data-i="${i}" aria-label="Hapus dari antrean"><svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M6 6h12v2H6zM9 4h6v2H9zM8 9h2v8H8zM14 9h2v8h-2z"/></svg></button>
     </div>`).join("");
   $("xfade").classList.toggle("liked", player.crossfade);
+  $("apay").classList.toggle("liked", player.autoplay);
 }
 
 $("queueBtn").addEventListener("click", () => {
@@ -755,6 +791,12 @@ $("xfade").addEventListener("click", () => {
   player.toggleCrossfade();
   $("xfade").classList.toggle("liked", player.crossfade);
   toast(player.crossfade ? "Crossfade aktif" : "Crossfade nonaktif");
+});
+$("apay").addEventListener("click", () => {
+  player.autoplay = !player.autoplay;
+  player._savePrefs();
+  $("apay").classList.toggle("liked", player.autoplay);
+  toast(player.autoplay ? "Autoplay aktif" : "Autoplay nonaktif");
 });
 
 // ---------- sleep timer ----------

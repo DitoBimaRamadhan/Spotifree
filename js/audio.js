@@ -192,6 +192,8 @@ export class Player {
     this.resumePos = null; // {id, sec} posisi jeda agar play resume lanjut
     // fitur lanjutan: crossfade, sleep timer, manipulasi queue
     this.crossfade = false;
+    this.autoplay = true; // lanjutkan radio saat antrean habis (mirip Spotify)
+    this.onQueueEnd = null; // (track) => void, dipanggil saat antrean habis & autoplay aktif
     this.fadeMs = 700;   // durasi fade (ms)
     this._prevTrackId = null; // id lagu sebelum pindah (untuk crossfade)
     this._sleepIv = null;
@@ -207,12 +209,14 @@ export class Player {
       this.shuffle = !!p.shuffle;
       if (p.repeat === "off" || p.repeat === "all" || p.repeat === "one") this.repeat = p.repeat;
       this.crossfade = !!p.crossfade;
+      this.autoplay = p.autoplay !== false;
     } catch {}
   }
   _savePrefs() {
     try {
       localStorage.setItem("sf_prefs", JSON.stringify({
         volume: this.volume, shuffle: this.shuffle, repeat: this.repeat, crossfade: this.crossfade,
+        autoplay: this.autoplay,
       }));
     } catch {}
   }
@@ -391,6 +395,13 @@ export class Player {
       ni = this.index + 1;
       if (ni >= q.length) {
         if (this.repeat === "all") ni = 0;
+        else if (this.autoplay && this.onQueueEnd && this.playing) {
+          const last = q[this.index];
+          this.pause();
+          this.index = q.length - 1;
+          this.onQueueEnd(last);
+          return;
+        }
         else { this.pause(); this.index = q.length - 1; this._emit(); return; }
       }
     }

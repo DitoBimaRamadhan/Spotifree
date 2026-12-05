@@ -60,3 +60,8 @@ export function recentTracks(n) { return recent(log, n); }
 export function wrappedData(year) { return wrapped(log, year); }
 
 export function historyCount() { return log.length; }
+
+// n entri riwayat terakhir, terbaru dulu (untuk view #/history).
+export function historyEntries(n = 100) {
+  return log.slice(-n).reverse();
+}
