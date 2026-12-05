@@ -44,7 +44,14 @@ struct App {
     results: Vec<Track>,
     searched: bool,
     history: Vec<serde_json::Value>, // riwayat putar sesi ini
-    show_stats: bool,
+    show_panel: Panel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Catalog,
+    Stats,
+    Queue,
 }
 
 impl Default for App {
@@ -56,7 +63,7 @@ impl Default for App {
             results: Vec::new(),
             searched: false,
             history: Vec::new(),
-            show_stats: false,
+            show_panel: Panel::Catalog,
         }
     }
 }
@@ -118,6 +125,40 @@ impl App {
             }
         }
     }
+
+    fn queue_panel(&mut self, ui: &mut egui::Ui) {
+        let Some(p) = &mut self.player else {
+            ui.label("Pemutar tidak tersedia.");
+            return;
+        };
+        let len = p.queue_len();
+        if len == 0 {
+            ui.label("Antrean kosong.");
+            return;
+        }
+        for i in 0..len {
+            let Some(t) = p.queue_track(i).cloned() else {
+                continue;
+            };
+            ui.horizontal(|ui| {
+                let cur = i == p.current_index();
+                let lbl = format!(
+                    "{} {} — {} ({})",
+                    if cur { "▶" } else { "" },
+                    t.title,
+                    t.artist,
+                    port_fmt_time(t.dur)
+                );
+                ui.label(lbl);
+                if ui.small_button("Putar").clicked() {
+                    p.jump_to(i);
+                }
+                if ui.small_button("✕").clicked() {
+                    p.remove_at(i);
+                }
+            });
+        }
+    }
 }
 
 impl eframe::App for App {
@@ -141,6 +182,27 @@ impl eframe::App for App {
                         p.next();
                     }
                 }
+                if ui
+                    .toggle_value(
+                        &mut self.player.as_mut().is_some_and(|p| p.shuffle),
+                        "Acak",
+                    )
+                    .clicked()
+                {
+                    if let Some(p) = &mut self.player {
+                        p.toggle_shuffle();
+                    }
+                }
+                let repeat_lbl = match self.player.as_ref().map_or(player::Repeat::Off, |p| p.repeat) {
+                    player::Repeat::Off => "↻",
+                    player::Repeat::All => "↻✓",
+                    player::Repeat::One => "↻1",
+                };
+                if ui.button(repeat_lbl).clicked() {
+                    if let Some(p) = &mut self.player {
+                        p.cycle_repeat();
+                    }
+                }
                 match &playlist {
                     Some(t) => {
                         ui.label(format!("{} — {}", t.title, t.artist));
@@ -156,6 +218,15 @@ impl eframe::App for App {
                 {
                     if let Some(p) = &mut self.player {
                         p.set_volume(vol);
+                    }
+                }
+                let mut rate = self.player.as_ref().map_or(1.0, |p| p.rate);
+                if ui
+                    .add(egui::Slider::new(&mut rate, 0.5..=2.0).text("Kecepatan"))
+                    .changed()
+                {
+                    if let Some(p) = &mut self.player {
+                        p.set_rate(rate);
                     }
                 }
             });
@@ -178,16 +249,26 @@ impl eframe::App for App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui.selectable_label(!self.show_stats, "Katalog").clicked() {
-                    self.show_stats = false;
+                if ui.selectable_label(self.show_panel == Panel::Catalog, "Katalog").clicked() {
+                    self.show_panel = Panel::Catalog;
                 }
-                if ui.selectable_label(self.show_stats, "Statistik").clicked() {
-                    self.show_stats = true;
+                if ui.selectable_label(self.show_panel == Panel::Stats, "Statistik").clicked() {
+                    self.show_panel = Panel::Stats;
+                }
+                if ui.selectable_label(self.show_panel == Panel::Queue, "Antrean").clicked() {
+                    self.show_panel = Panel::Queue;
                 }
             });
-            if self.show_stats {
-                self.stats_panel(ui);
-                return;
+            match self.show_panel {
+                Panel::Stats => {
+                    self.stats_panel(ui);
+                    return;
+                }
+                Panel::Queue => {
+                    self.queue_panel(ui);
+                    return;
+                }
+                Panel::Catalog => {}
             }
             ui.heading(if self.searched {
                 "Hasil Pencarian"

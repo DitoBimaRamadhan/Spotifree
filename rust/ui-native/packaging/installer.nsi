@@ -11,11 +11,11 @@ InstallDirRegKey HKCU "Software\Spotifree" ""
 
 RequestExecutionLevel user
 
-VIProductVersion "0.1.0.0"
+VIProductVersion "1.5.0.0"
 VIAddVersionKey "ProductName" "Spotifree"
-VIAddVersionKey "ProductVersion" "0.1.0"
+VIAddVersionKey "ProductVersion" "1.5.0"
 VIAddVersionKey "FileDescription" "Spotifree — streaming musik native (Rust)"
-VIAddVersionKey "FileVersion" "0.1.0.0"
+VIAddVersionKey "FileVersion" "1.5.0.0"
 
 !define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"
 !define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
