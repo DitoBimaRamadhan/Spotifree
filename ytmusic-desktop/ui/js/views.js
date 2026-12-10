@@ -598,10 +598,34 @@ export function renderWrapped() {
 }
 
 export function renderDownloads() {
-  view.innerHTML = '<h1 class="page-title">Unduhan</h1><div class="boot" id="dlBody">Memuat…</div>';
+  view.innerHTML = `<h1 class="page-title">Unduhan</h1>
+    <section class="section"><h2 class="section-title">Cadangan Offline</h2><div id="offRecBody"><div class="boot" style="padding:10px 0;text-align:left">Memuat rekomendasi offline…</div></div></section>
+    <section class="section"><h2 class="section-title">Lagu tersimpan</h2><div id="dlBody" class="boot">Memuat…</div></section>`;
   window.removeEventListener('downloads-changed', onDownloadsChanged);
   window.addEventListener('downloads-changed', onDownloadsChanged);
   onDownloadsChanged();
+  // Rekomendasi offline: lagu terunduh diurutkan (disukai > riwayat), bisa diputar tanpa internet.
+  window.api.downloads().then((list) => {
+    const body = document.getElementById('offRecBody');
+    if (!body) return;
+    const histPos = new Map((store.history || []).map((h, i) => [h && h.id, i]));
+    const score = (e) => (store.liked.has(e.id) ? 1000 : 0) - (histPos.get(e.id) ?? 0);
+    const recs = [...(list || [])].sort((a, b) => score(b) - score(a)).slice(0, 20);
+    if (!recs.length) {
+      body.innerHTML = '<div class="boot" style="padding:10px 0;text-align:left">Belum ada rekomendasi. Unduh lagu dulu untuk cadangan offline.</div>';
+      return;
+    }
+    body.innerHTML = `<div style="margin-bottom:8px"><button class="tab" id="offPlayAll" style="background:var(--accent);color:#000;font-weight:700">▶ Putar semua offline</button></div>`
+      + `<div class="rows">${recs.map((e, i) => dlRow(e, i, recs)).join('')}</div>`;
+    body.querySelector('#offPlayAll')?.addEventListener('click', () => { if (recs.length) { playQueue(recs); toast(`Memutar ${recs.length} cadangan offline`); } });
+    body.querySelectorAll('.row').forEach((el) => el.addEventListener('click', () => {
+      const e = recs[Number(el.dataset.i)];
+      if (e) playSong(e, { force: true });
+    }));
+  }).catch(() => {
+    const body = document.getElementById('offRecBody');
+    if (body) body.innerHTML = '<div class="boot">Gagal memuat rekomendasi.</div>';
+  });
 }
 
 // --- search ---
