@@ -342,6 +342,20 @@ export function renderLibrary() {
     bindRows(fLiked);
     bindCards();
     view.querySelectorAll('.pl-card').forEach((el) => el.addEventListener('click', () => {
+      if (el.dataset.liked) {
+        const songs = buildLiked();
+        const m = document.createElement('div');
+        m.className = 'modal';
+        m.innerHTML = `<div class="modal-card" style="max-height:70vh;overflow:auto">
+          <h2 style="margin-bottom:8px">♥ Lagu Disukai</h2>
+          <button class="tab" id="lkPlay" style="background:var(--accent);color:#000;font-weight:700;margin-bottom:10px">▶ Putar semua</button>
+          <div class="rows">${songs.length ? songs.map((s, i) => `<div class="row lk-row" data-i="${i}" title="${esc(s.title)}"><span class="idx">${i + 1}</span>${s.thumb ? `<img class="cov" src="${esc(s.thumb)}" alt="" loading="lazy">` : '<div class="cov"></div>'}<div class="t"><div class="tt">${esc(s.title)}</div><div class="ta">${esc(s.artist || '')}</div></div></div>`).join('') : '<div class="boot">Kosong.</div>'}</div></div>`;
+        document.body.appendChild(m);
+        m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+        m.querySelector('#lkPlay').onclick = () => { if (songs.length) { playQueue(songs); m.remove(); } };
+        m.querySelectorAll('.lk-row').forEach((el) => el.addEventListener('click', () => { playAt(songs, Number(el.dataset.i)); }));
+        return;
+      }
       const c = pls.find((p) => String(p.id) === el.dataset.pl);
       if (c) openPlaylistDetail(c);
     }));
