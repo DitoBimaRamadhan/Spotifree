@@ -111,6 +111,20 @@ async function forYouShelves() {
   return sections;
 }
 
+// Daily Mix — kelompokkan lagu disukai per artis (parity Spotify).
+async function dailyMixShelves() {
+  const liked = [...store.liked].map((id) => store.history.find((h) => h.id === id)).filter(Boolean);
+  const byArtist = new Map();
+  for (const s of liked) {
+    if (!s?.artist) continue;
+    const k = String(s.artist).trim();
+    if (!byArtist.has(k)) byArtist.set(k, []);
+    if (byArtist.get(k).length < 8) byArtist.get(k).push(s);
+  }
+  const shelves = [...byArtist.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
+  return shelves.filter(([, s]) => s.length >= 2).map(([artist, songs]) => ({ artist, songs }));
+}
+
 export function renderHome() {
   view.innerHTML = '<div class="boot">Memuat Beranda…</div>';
   window.api.home().then((shelves) => {

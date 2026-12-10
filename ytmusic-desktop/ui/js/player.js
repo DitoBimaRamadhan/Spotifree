@@ -106,6 +106,17 @@ export function cycleAutoplay() {
   updateAutoplayUI();
 }
 
+// --- Smart Shuffle: sisipkan rekomendasi selaras di tengah acak ---
+function updateSmartShuffleUI() {
+  const b = document.getElementById('ssBtn');
+  if (b) b.classList.toggle('on', store.smartShuffle);
+}
+export function cycleSmartShuffle() {
+  store.smartShuffle = !store.smartShuffle;
+  localStorage.setItem('smartShuffle', store.smartShuffle ? '1' : '0');
+  updateSmartShuffleUI();
+}
+
 const audio = document.getElementById('audio');
 const playBtn = document.getElementById('playBtn');
 const seekEl = document.getElementById('seek');
@@ -347,7 +358,20 @@ async function advance() {
   try {
     let list = store.queue;
     let i = store.index + 1;
-    if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
+    if (store.smartShuffle && store.shuffle && store.current) {
+      // sisipkan 1 rekomendasi selaras (up-next) sebelum lanjut acak
+      try {
+        const seen = new Set(list.map((s) => s.id));
+        const nextList = await window.api.upnext(store.current.id);
+        const fresh = nextList.filter((s) => s && s.id && !seen.has(s.id));
+        if (fresh.length) {
+          const pick = fresh[Math.floor(Math.random() * Math.min(fresh.length, 3))];
+          list.splice(store.index + 1, 0, pick);
+          i = store.index + 1;
+          persistQueue();
+        } else if (list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
+      } catch { if (list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); } }
+    } else if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
     if (i >= list.length) {
       if (store.repeat === 'all' && list.length) { i = 0; }
       else if (list.length) {
