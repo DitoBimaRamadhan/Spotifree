@@ -328,7 +328,9 @@ export function renderLibrary() {
       if (fArt.length) html += `<section class="section"><h2 class="section-title">Artis</h2><div class="cards">${fArt.map(cardFromLike).join('')}</div></section>`;
       html += `<section class="section"><h2 class="section-title">Lagu disukai (${fLiked.length})</h2><div class="rows">${songRows(fLiked)}</div></section>`;
     } else if (tab === 'playlists') {
-      html = fPls.length ? `<section class="section"><div class="cards">${fPls.map(plCard).join('')}</div></section>` : '<div class="boot">Belum ada playlist.</div>';
+      const likedCard = `<div class="card pl-card" data-liked="1"><div class="card-img" style="background:linear-gradient(135deg,#450af5,#c4efd9);display:flex;align-items:center;justify-content:center;font-size:32px;color:#fff">♥</div><div class="card-title">Lagu Disukai</div><div class="card-sub">${likedSongs.length} lagu</div><span class="card-play"></span></div>`;
+      html = `<section class="section"><div class="cards">${likedCard}${fPls.map(plCard).join('')}</div></section>`;
+      if (!fPls.length) html += '<div class="boot" style="padding:10px 0;text-align:left">Belum ada playlist. Klik <b>Playlist baru</b> atau <b>Import</b>.</div>';
     } else if (tab === 'artists') {
       html = fArt.length ? `<section class="section"><div class="cards">${fArt.map(cardFromLike).join('')}</div></section>` : '<div class="boot">Kosong.</div>';
     } else if (tab === 'albums') {
