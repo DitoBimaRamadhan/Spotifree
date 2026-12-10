@@ -242,6 +242,7 @@ function renderQueue() {
   }
   body.innerHTML = `<div class="q-toolbar"><span class="q-count">${list.length} lagu</span><button class="q-btn" id="qClear">Kosongkan</button><button class="q-btn" id="qSave">＋ Simpan</button></div>` +
     list.map((s, i) => `<div class="lp-line qrow ${i === store.index ? 'active' : ''}" data-i="${i}" draggable="true">
+      ${s.thumb ? `<img class="qcov" src="${esc(s.thumb)}" alt="" loading="lazy">` : '<div class="qcov"></div>'}
       <div class="q-main"><b>${esc(s.title)}</b><br><span class="q-art">${esc(s.artist || '')}</span></div>
       <span class="q-act" data-act="up" title="Naik">▲</span>
       <span class="q-act" data-act="down" title="Turun">▼</span>
