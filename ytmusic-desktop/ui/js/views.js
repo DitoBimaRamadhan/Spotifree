@@ -72,6 +72,25 @@ function homeRecents() {
   return rows;
 }
 
+// Daylist — rekomendasi berubah sesuai waktu & suasana hati (parity Spotify).
+function daylistProfile() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return { title: 'Daylist: Pagi yang berenergi', query: 'energik pagi' };
+  if (h >= 11 && h < 15) return { title: 'Daylist: Siang fokus', query: 'fokus santai' };
+  if (h >= 15 && h < 18) return { title: 'Daylist: Sore yang riang', query: 'ceria sore' };
+  if (h >= 18 && h < 23) return { title: 'Daylist: Malam chilling', query: 'chill malam' };
+  return { title: 'Daylist: Larut malam', query: 'mellow larut malam' };
+}
+async function daylistShelves() {
+  const prof = daylistProfile();
+  try {
+    const r = await window.api.search(prof.query, 'song');
+    const songs = (r.songs || []).slice(0, 10);
+    if (!songs.length) return null;
+    return { title: prof.title, songs };
+  } catch { return null; }
+}
+
 // "Karena kamu dengar …" — konten personal dari top artis di riwayat.
 async function forYouShelves() {
   const counts = new Map();
