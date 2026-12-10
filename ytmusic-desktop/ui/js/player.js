@@ -1,9 +1,23 @@
 // player.js — hardened audio engine + queue + player-bar UI.
 
+// Pulihkan queue + index dari sesi sebelumnya (resume ala "lanjutkan").
+function loadSavedQueue() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('queue') || 'null');
+    if (raw && Array.isArray(raw.queue)) {
+      const q = raw.queue.filter((s) => s && s.id);
+      if (q.length) return { queue: q, index: Math.min(Number(raw.index) || 0, q.length - 1) };
+    }
+  } catch {}
+  return null;
+}
+const savedQ = loadSavedQueue();
+
 export const store = {
-  queue: [],
-  index: -1,
+  queue: savedQ ? savedQ.queue : [],
+  index: savedQ ? savedQ.index : -1,
   current: null,
+  wasRestored: !!savedQ,
   liked: new Set(JSON.parse(localStorage.getItem('liked') || '[]')),
   history: JSON.parse(localStorage.getItem('history') || '[]'),
   shuffle: localStorage.getItem('shuffle') === '1',
@@ -20,6 +34,9 @@ export const store = {
 };
 
 export function persistLiked() { localStorage.setItem('liked', JSON.stringify([...store.liked])); }
+export function persistQueue() {
+  try { localStorage.setItem('queue', JSON.stringify({ queue: store.queue.slice(0, 200), index: store.index })); } catch {}
+}
 export function pushHistory(s) {
   if (!s) return;
   store.history.unshift(s);
@@ -178,11 +195,13 @@ export function playQueue(list, start = 0) {
   if (!list || !list.length) return;
   store.queue = list.slice();
   store.index = start;
+  persistQueue();
   playItem(start);
 }
 export function playAt(list, i) {
   store.queue = list.slice();
   store.index = i;
+  persistQueue();
   playItem(i);
 }
 
@@ -321,22 +340,27 @@ function maybeRecoverStall() {
 }
 
 async function advance() {
-  // Tanpa guard audio.loop: saat repeat-one, 'ended' tak pernah memicu karena
-  // loop aktif, jadi advance hanya dipanggil manual (tombol next) — harus jalan.
-  let list = store.queue;
-  let i = store.index + 1;
-  if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
-  if (i >= list.length) {
-    if (store.repeat === 'all' && list.length) { i = 0; }
-    else if (list.length) {
-      const added = store.autoplay ? await ensureUpNext() : false;
-      if (added) { i = store.index + 1; if (i >= store.queue.length) return; }
-      else { stopPlayback(); toast('Akhir antrian'); return; }
-    } else { stopPlayback(); return; }
-  }
-  if (i !== store.index) await new Promise((res) => fadeOut(res));
-  store.index = i;
-  playItem(i);
+  // Guard re-entry: 'ended' + klik next bersamaan dulu memicu dua advance
+  // paralel (double-await fadeOut) → lagu lompat ganda.
+  if (isAdvancing) return;
+  isAdvancing = true;
+  try {
+    let list = store.queue;
+    let i = store.index + 1;
+    if (store.shuffle && list.length > 1) { do { i = Math.floor(Math.random() * list.length); } while (i === store.index); }
+    if (i >= list.length) {
+      if (store.repeat === 'all' && list.length) { i = 0; }
+      else if (list.length) {
+        const added = store.autoplay ? await ensureUpNext() : false;
+        if (added) { i = store.index + 1; if (i >= store.queue.length) return; }
+        else { stopPlayback(); toast('Akhir antrian'); return; }
+      } else { stopPlayback(); return; }
+    }
+    if (i !== store.index) await new Promise((res) => fadeOut(res));
+    store.index = i;
+    persistQueue();
+    playItem(i);
+  } finally { isAdvancing = false; }
 }
 
 export function next() { advance(); }
