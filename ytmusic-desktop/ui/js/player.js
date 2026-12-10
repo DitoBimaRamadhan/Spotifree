@@ -14,6 +14,8 @@ export const store = {
   lastVol: Number(localStorage.getItem('vol') || 80),
   rate: Number(localStorage.getItem('rate') || 1),
   sleepMin: 0,            // active sleep timer minutes (0 = off)
+  xfade: Number(localStorage.getItem('xfade') || 0),
+  autoplay: localStorage.getItem('autoplay') !== '0',
   loading: false,
 };
 
@@ -23,6 +25,67 @@ export function pushHistory(s) {
   store.history.unshift(s);
   store.history = store.history.slice(0, 120);
   localStorage.setItem('history', JSON.stringify(store.history));
+}
+
+// --- volume ramps / crossfade (fade in/out) ---
+let volRamp = null;
+function stopVolRamp() { if (volRamp) { clearInterval(volRamp.timer); volRamp = null; } }
+function targetVol() { return store.muted ? 0 : store.lastVol / 100; }
+function setVol(v) { audio.volume = Math.max(0, Math.min(1, v)); }
+function rampTo(v, ms, done) {
+  stopVolRamp();
+  const from = audio.volume, t0 = Date.now();
+  if (ms <= 0 || v === from) { setVol(v); done && done(); return; }
+  volRamp = { timer: setInterval(() => {
+    const p = Math.min(1, (Date.now() - t0) / ms);
+    setVol(from + (v - from) * p);
+    if (p >= 1) { stopVolRamp(); done && done(); }
+  }, 30) };
+}
+function fadeIn() { if (store.xfade > 0 && !store.muted) { setVol(0); rampTo(targetVol(), Math.min(store.xfade * 1000, 1500)); } else setVol(targetVol()); }
+function fadeOut(done) { if (store.xfade > 0 && audio.volume > 0.01) rampTo(0, Math.min(store.xfade * 1000, 2000), done); else done && done(); }
+function updateXfadeUI() { const b = document.getElementById('xfadeBtn'); if (b) { b.textContent = 'XF ' + store.xfade + 's'; b.classList.toggle('on', store.xfade > 0); } }
+export function cycleXfade() {
+  const order = [0, 3, 5];
+  store.xfade = order[(order.indexOf(store.xfade) + 1) % order.length] || 0;
+  localStorage.setItem('xfade', String(store.xfade));
+  updateXfadeUI();
+}
+
+// --- OS media controls / now-playing metadata (parity Spotify) ---
+function updateMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const s = store.current;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: s ? s.title || '' : '',
+    artist: s ? s.artist || '' : '',
+    album: s ? s.album || '' : '',
+    artwork: s && s.thumb ? [{ src: s.thumb, sizes: '512x512' }] : [],
+  });
+  navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+}
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const ms = navigator.mediaSession;
+  const guard = (fn) => () => { if (store.current) fn(); };
+  ms.setActionHandler('play', guard(() => audio.play().catch(() => {})));
+  ms.setActionHandler('pause', guard(() => audio.pause()));
+  ms.setActionHandler('previoustrack', guard(prev));
+  ms.setActionHandler('nexttrack', guard(next));
+  ms.setActionHandler('seekto', (d) => { if (d.seekTime != null) audio.currentTime = d.seekTime; });
+  ms.setActionHandler('seekbackward', () => { audio.currentTime = Math.max(0, audio.currentTime - 10); });
+  ms.setActionHandler('seekforward', () => { audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 10); });
+}
+
+// --- autoplay toggle ---
+function updateAutoplayUI() {
+  const b = document.getElementById('autoBtn');
+  if (b) b.classList.toggle('on', store.autoplay);
+}
+export function cycleAutoplay() {
+  store.autoplay = !store.autoplay;
+  localStorage.setItem('autoplay', store.autoplay ? '1' : '0');
+  updateAutoplayUI();
 }
 
 const audio = document.getElementById('audio');
@@ -46,6 +109,7 @@ function updateArt() {
   document.getElementById('likeBtn').classList.toggle('on', !!(s && store.liked.has(s.id)));
   document.getElementById('repeatBtn').classList.toggle('on', store.repeat !== 'off');
   document.getElementById('shuffleBtn').classList.toggle('on', store.shuffle);
+  updateMediaSession();
 }
 function updateSleepUI() {
   const b = document.getElementById('sleepBtn');
@@ -92,6 +156,7 @@ export async function playSong(song, opts = {}) {
     song.streamUrl = url;
     if (audio.src !== url) audio.src = url;
     await audio.play().catch(() => {});
+    fadeIn();
   } catch (e) {
     const msg = String(e?.message || e);
     // Hide the raw IPC/TypeError noise; show something actionable.
@@ -206,7 +271,7 @@ async function ensureUpNext() {
   return false;
 }
 
-function stopPlayback() { audio.pause(); pause(); }
+function stopPlayback() { audio.pause(); pause(); stopVolRamp(); setVol(targetVol()); }
 
 // Pulihkan pemutaran yang gagal: resolve segar & lanjut dari posisi terputus,
 // hingga MAX_RETRIES, baru lewati lagu. Sinkron (tanpa setTimeout) → tak ada
@@ -263,11 +328,12 @@ async function advance() {
   if (i >= list.length) {
     if (store.repeat === 'all' && list.length) { i = 0; }
     else if (list.length) {
-      const added = await ensureUpNext();
+      const added = store.autoplay ? await ensureUpNext() : false;
       if (added) { i = store.index + 1; if (i >= store.queue.length) return; }
       else { stopPlayback(); toast('Akhir antrian'); return; }
     } else { stopPlayback(); return; }
   }
+  if (i !== store.index) await new Promise((res) => fadeOut(res));
   store.index = i;
   playItem(i);
 }
@@ -320,9 +386,12 @@ export function bindUI() {
     if (!store.current) return;
     recoverTrack(store.current);
   });
+  audio.addEventListener('play', () => updateMediaSession());
+  audio.addEventListener('pause', () => updateMediaSession());
 
   audio.playbackRate = store.rate || 1;
   setInterval(maybeRecoverStall, 1000);
+  setupMediaSession();
 
   playBtn.addEventListener('click', toggle);
   const rateBtn = document.getElementById('rateBtn');
@@ -333,6 +402,12 @@ export function bindUI() {
     const next = order[(order.indexOf(store.sleepMin) + 1) % order.length];
     next ? setSleepTimer(next) : clearSleepTimer();
   });
+  const xfb = document.getElementById('xfadeBtn');
+  if (xfb) xfb.addEventListener('click', cycleXfade);
+  updateXfadeUI();
+  const autoBtn = document.getElementById('autoBtn');
+  if (autoBtn) autoBtn.addEventListener('click', cycleAutoplay);
+  updateAutoplayUI();
   document.getElementById('nextBtn').addEventListener('click', next);
   document.getElementById('prevBtn').addEventListener('click', prev);
   document.getElementById('shuffleBtn').addEventListener('click', toggleShuffle);
@@ -385,6 +460,9 @@ export function bindUI() {
     else if (e.code === 'ArrowLeft') { audio.currentTime = Math.max(0, audio.currentTime - 5); }
     else if (e.key === 'n' || e.key === 'N') next();
     else if (e.key === 'p' || e.key === 'P') prev();
+    else if (e.key === 's' || e.key === 'S') toggleShuffle();
+    else if (e.key === 'r' || e.key === 'R') cycleRepeat();
+    else if (e.key === 'l' || e.key === 'L') toggleLike();
   });
 
   updateArt();

@@ -33,3 +33,7 @@ rust/*/pkg-web/
 rust/audit.jsonl
 ytmusic-desktop/src-tauri/target/
 ytmusic-desktop/src-tauri/gen/
+
+# standalone backend (not part of the desktop app) & installer binaries
+backend/
+/Spotifree*.exe

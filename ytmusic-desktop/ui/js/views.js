@@ -17,6 +17,9 @@ function cardSection(shelf) {
 function bindCards() {
   view.querySelectorAll('.card').forEach((el) => {
     el.addEventListener('click', () => {
+      if (el.dataset.search) {
+        return runSearch(el.dataset.search, el.dataset.kind === 'artist' ? 'artist' : 'album');
+      }
       const kind = el.dataset.kind, id = el.dataset.id;
       if (kind === 'song' || kind === 'video') {
         let song;
@@ -27,6 +30,12 @@ function bindCards() {
       if (kind === 'album') return openCollection('album', id);
       if (kind === 'playlist') return openCollection('playlist', id);
       if (kind === 'artist') return openArtist(id);
+    });
+    el.addEventListener('contextmenu', (e) => {
+      if (!el.dataset.song) return;
+      let song;
+      try { song = JSON.parse(el.dataset.song); } catch {}
+      if (song) window.openCtx(e, song);
     });
   });
 }
@@ -46,14 +55,61 @@ function songRow(s, i, list) {
 function bindRows(list) {
   view.querySelectorAll('.row').forEach((el) => {
     el.addEventListener('click', () => playAt(list, Number(el.dataset.i)));
+    el.addEventListener('contextmenu', (e) => {
+      const s = list[Number(el.dataset.i)];
+      if (s) window.openCtx(e, s);
+    });
   });
+}
+
+function homeRecents() {
+  const seen = new Set(), rows = [];
+  for (const h of store.history) {
+    if (!h || !h.id || seen.has(h.id)) continue;
+    seen.add(h.id); rows.push(h);
+    if (rows.length >= 8) break;
+  }
+  return rows;
+}
+
+// "Karena kamu dengar …" — konten personal dari top artis di riwayat.
+async function forYouShelves() {
+  const counts = new Map();
+  for (const h of store.history) {
+    if (!h || !h.artist) continue;
+    const k = String(h.artist).trim();
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const sections = [];
+  for (const [artist] of top) {
+    try {
+      const r = await window.api.search(artist, 'song');
+      const songs = (r.songs || []).slice(0, 10);
+      if (songs.length) sections.push({ artist, songs });
+    } catch {}
+  }
+  return sections;
 }
 
 export function renderHome() {
   view.innerHTML = '<div class="boot">Memuat Beranda…</div>';
   window.api.home().then((shelves) => {
-    view.innerHTML = `<h1 class="page-title">Beranda</h1>` + shelves.map(cardSection).join('');
+    const recents = homeRecents();
+    const personal = recents.length
+      ? `<section class="section"><h2 class="section-title">Lanjutkan dengarkan</h2><div class="rows">${recents.map((s, i) => songRow(s, i, recents)).join('')}</div></section>`
+      : '';
+    view.innerHTML = `<h1 class="page-title">Beranda</h1>` + personal + shelves.map(cardSection).join('');
     bindCards();
+    if (recents.length) bindRows(recents);
+    forYouShelves().then((sections) => {
+      for (const s of sections) {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<section class="section"><h2 class="section-title">Karena kamu dengar ${esc(s.artist)}</h2><div class="rows">${s.songs.map((x, i) => songRow(x, i, s.songs)).join('')}</div></section>`;
+        view.appendChild(sec);
+        bindRows(s.songs);
+      }
+    });
   }).catch((e) => { view.innerHTML = `<div class="boot">Gagal memuat: ${esc(String(e?.message || e).slice(0, 100))}</div>`; });
 }
 
@@ -108,12 +164,6 @@ function deletePlaylist(id) {
 }
 function openPlaylistDetail(pl) {
   const songs = pl.songs || [];
-  const rows = songs.length
-    ? songs.map((s, i) => `<div class="row pl-row" data-i="${i}">
-        <div class="ttb"><div class="tt">${esc(s.title)}</div><div class="ta">${esc(s.artist || '')}</div></div>
-        <span class="q-act q-x" data-act="rm" title="Hapus dari playlist">✕</span>
-      </div>`).join('')
-    : '<div class="boot">Kosong.</div>';
   const m = document.createElement('div');
   m.className = 'modal';
   m.innerHTML = `<div class="modal-card" style="max-height:70vh;overflow:auto">
@@ -124,11 +174,49 @@ function openPlaylistDetail(pl) {
       <button class="tab" id="plDel">🗑 Hapus</button>
       <button class="tab" id="plClose">Tutup</button>
     </div>
-    <div class="rows">${rows}</div></div>`;
+    <input id="plSearch" type="text" placeholder="Cari di playlist…" autocomplete="off" style="width:100%;padding:8px 14px;border-radius:999px;border:0;background:#242424;color:var(--fg);font:inherit;outline:none;margin-bottom:10px">
+    <select id="plSort" aria-label="Urutkan" style="padding:7px 12px;border-radius:999px;border:0;background:#242424;color:var(--fg);font:inherit;outline:none;margin-bottom:10px">
+      <option value="order">Urutan asli</option>
+      <option value="title">Judul (A-Z)</option>
+      <option value="artist">Artis (A-Z)</option>
+    </select>
+    <div class="rows" id="plRows"></div></div>`;
   document.body.appendChild(m);
   const saveThis = (patch) => {
     savePlaylists(loadPlaylists().map((p) => String(p.id) === String(pl.id) ? { ...p, ...patch } : p));
   };
+  const rowsEl = m.querySelector('#plRows'), q = m.querySelector('#plSearch'), sortEl = m.querySelector('#plSort');
+  const renderRows = () => {
+    const query = q.value.trim().toLowerCase();
+    const vis = songs.filter((s) => !query
+      || (s.title || '').toLowerCase().includes(query)
+      || (s.artist || '').toLowerCase().includes(query));
+    if (sortEl.value === 'title') vis.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    else if (sortEl.value === 'artist') vis.sort((a, b) => (a.artist || '').localeCompare(b.artist || ''));
+    rowsEl.innerHTML = vis.length
+      ? vis.map((s) => `<div class="row pl-row" data-song="${esc(JSON.stringify(s)).replace(/"/g, '&quot;')}">
+          <div class="ttb"><div class="tt">${esc(s.title)}</div><div class="ta">${esc(s.artist || '')}</div></div>
+          <span class="q-act q-x" data-act="rm" title="Hapus dari playlist">✕</span>
+        </div>`).join('')
+      : '<div class="boot">Kosong.</div>';
+    rowsEl.querySelectorAll('.pl-row').forEach((el) => el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="rm"]')) return;
+      let song; try { song = JSON.parse(el.dataset.song); } catch {}
+      if (song) playSong(song, { force: true });
+    }));
+    rowsEl.querySelectorAll('[data-act="rm"]').forEach((b) => b.addEventListener('click', () => {
+      const row = b.closest('.pl-row');
+      let song; try { song = JSON.parse(row.dataset.song); } catch {}
+      if (!song) return;
+      const idx = songs.findIndex((x) => x.id === song.id);
+      if (idx >= 0) songs.splice(idx, 1);
+      saveThis({ songs, total: songs.length });
+      renderRows();
+    }));
+  };
+  q.addEventListener('input', renderRows);
+  sortEl.addEventListener('change', renderRows);
+  renderRows();
   m.querySelector('#plPlay').onclick = () => { if (songs.length) { playQueue(songs); toast(`Memutar "${pl.name}"`); } setTimeout(() => m.remove(), 400); };
   m.querySelector('#plRen').onclick = () => {
     const n = prompt('Nama baru:', pl.name);
@@ -138,77 +226,119 @@ function openPlaylistDetail(pl) {
     if (confirm(`Hapus playlist "${pl.name}"?`)) { deletePlaylist(pl.id); m.remove(); renderLibrary(); }
   };
   m.querySelector('#plClose').onclick = () => m.remove();
-  m.querySelectorAll('[data-act="rm"]').forEach((b) => b.addEventListener('click', () => {
-    const i = Number(b.closest('.pl-row').dataset.i);
-    songs.splice(i, 1);
-    saveThis({ songs, total: songs.length });
-    const next = loadPlaylists().find((p) => String(p.id) === String(pl.id));
-    m.remove();
-    if (next) openPlaylistDetail(next);
-  }));
+}
+
+function buildLiked() {
+  const arr = [...store.liked].map((id) => store.history.find((h) => h.id === id)).filter(Boolean);
+  const pos = new Map(store.history.map((h, i) => [h && h.id, i]));
+  arr.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+  return arr;
+}
+function buildArtists(songs) {
+  const m = new Map();
+  for (const s of songs) {
+    if (!s?.artist) continue;
+    const k = String(s.artist).trim();
+    if (!m.has(k)) m.set(k, { kind: 'artist', title: s.artist, subtitle: 'Artis', thumb: s.thumb });
+  }
+  return [...m.values()];
+}
+function buildAlbums(songs) {
+  const m = new Map();
+  for (const s of songs) {
+    if (!s?.album) continue;
+    const k = String(s.album + '|' + (s.artist || '')).trim();
+    if (!m.has(k)) m.set(k, { kind: 'album', title: s.album, subtitle: s.artist || '', thumb: s.thumb });
+  }
+  return [...m.values()];
+}
+function cardFromLike(c) {
+  const img = c.thumb
+    ? `<img class="card-img${c.kind === 'artist' ? ' round' : ''}" src="${esc(c.thumb)}" alt="" loading="lazy">`
+    : '<div class="card-img"></div>';
+  return `<div class="card" data-kind="${c.kind}" data-search="${esc(c.title)}">${img}<div class="card-title">${esc(c.title)}</div><div class="card-sub">${esc(c.subtitle || '')}</div><span class="card-play" aria-hidden="true"></span></div>`;
 }
 
 export function renderLibrary() {
-  const liked = [...store.liked];
   const pls = loadPlaylists();
-  view.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+  const likedSongs = buildLiked();
+  const artists = buildArtists(likedSongs);
+  const albums = buildAlbums(likedSongs);
+  view.innerHTML = `
+    <div class="libhead">
       <h1 class="page-title">Koleksi</h1>
       <div style="display:flex;gap:8px">
         <button class="tab" id="newPlBtn" style="background:var(--accent);color:#000;font-weight:700">＋ Playlist baru</button>
         <button class="tab" id="importBtn" style="background:var(--accent);color:#000;font-weight:700">＋ Import playlist</button>
       </div></div>
-    <section class="section"><h2 class="section-title">Playlist (${pls.length})</h2>
-      ${pls.length ? `<div class="cards">${pls.map(plCard).join('')}</div>` : '<div class="boot" style="padding:14px;text-align:left;padding-left:0">Belum ada. Klik <b>Playlist baru</b> atau <b>Import</b> (link Spotify).</div>'}
-    </section>
-    <section class="section"><h2 class="section-title">Bawaan</h2>
-      <div class="cards"><div class="card pl-card" id="offlineCard">
-        <div class="card-img" style="background:linear-gradient(135deg,#1db954,#0f5c2e);display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff">▸</div>
-        <div class="card-title">Offline (demo)</div>
-        <div class="card-sub">Lagu original bawaan, tanpa internet</div>
-        <span class="card-play" aria-hidden="true"></span></div></div>
-    </section>
-    <div class="tabs"><button class="tab active" data-tab="liked">Disukai (${liked.length})</button><button class="tab" data-tab="history">Riwayat</button><button class="tab" id="clearHist" style="margin-left:auto">🗑 Hapus Riwayat</button></div>
+    <div class="libbar">
+      <input id="libQ" type="text" placeholder="Cari di Koleksi…" autocomplete="off">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="libSort" aria-label="Urutkan" style="padding:8px 12px;border-radius:999px;border:0;background:#242424;color:var(--fg);font:inherit;outline:none">
+          <option value="recent">Terakhir diputar</option>
+          <option value="title">Judul (A-Z)</option>
+          <option value="artist">Artis (A-Z)</option>
+        </select>
+        <div class="tabs" id="libTabs">
+        <button class="tab active" data-lib="all">Semua</button>
+        <button class="tab" data-lib="playlists">Playlist</button>
+        <button class="tab" data-lib="artists">Artis</button>
+        <button class="tab" data-lib="albums">Album</button>
+        <button class="tab" data-lib="songs">Lagu</button>
+      </div></div></div>
     <div id="libBody"></div>`;
-  let libTab = 'liked';
-  view.querySelector('#offlineCard').addEventListener('click', async () => {
-    try {
-      const t = await window.api.offline();
-      if (t && t.length) { playQueue(t); toast(`Memutar ${t.length} lagu offline`); }
-      else toast('Audio offline tidak tersedia');
-    } catch { toast('Gagal memuat audio offline'); }
-  });
-  view.querySelectorAll('.pl-card').forEach((el) => el.addEventListener('click', () => {
-    const c = pls.find((p) => String(p.id) === el.dataset.pl);
-    if (c) openPlaylistDetail(c);
+  const q = view.querySelector('#libQ'), sel = view.querySelector('#libSort'), body = view.querySelector('#libBody');
+  let tab = 'all';
+  const songRows = (list) => list.map((s, i) => songRow(s, i, list)).join('');
+  const render = () => {
+    const query = q.value.trim().toLowerCase();
+    const pass = (s) => !query
+      || (s.title || '').toLowerCase().includes(query)
+      || (s.artist || '').toLowerCase().includes(query)
+      || (s.album || '').toLowerCase().includes(query);
+    const fLiked = likedSongs.filter(pass);
+    if (sel.value === 'title') fLiked.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    else if (sel.value === 'artist') fLiked.sort((a, b) => (a.artist || '').localeCompare(b.artist || ''));
+    const fPls = pls.filter((p) => (p.name || '').toLowerCase().includes(query));
+    const fArt = artists.filter((a) => (a.title || '').toLowerCase().includes(query));
+    const fAlb = albums.filter((a) => (a.title || '').toLowerCase().includes(query));
+    let html = '';
+    if (tab === 'all') {
+      html += `<section class="section"><h2 class="section-title">Playlist (${pls.length})</h2><div class="cards">${fPls.map(plCard).join('')}</div></section>`;
+      if (fAlb.length) html += `<section class="section"><h2 class="section-title">Album</h2><div class="cards">${fAlb.map(cardFromLike).join('')}</div></section>`;
+      if (fArt.length) html += `<section class="section"><h2 class="section-title">Artis</h2><div class="cards">${fArt.map(cardFromLike).join('')}</div></section>`;
+      html += `<section class="section"><h2 class="section-title">Lagu disukai (${fLiked.length})</h2><div class="rows">${songRows(fLiked)}</div></section>`;
+    } else if (tab === 'playlists') {
+      html = fPls.length ? `<section class="section"><div class="cards">${fPls.map(plCard).join('')}</div></section>` : '<div class="boot">Belum ada playlist.</div>';
+    } else if (tab === 'artists') {
+      html = fArt.length ? `<section class="section"><div class="cards">${fArt.map(cardFromLike).join('')}</div></section>` : '<div class="boot">Kosong.</div>';
+    } else if (tab === 'albums') {
+      html = fAlb.length ? `<section class="section"><div class="cards">${fAlb.map(cardFromLike).join('')}</div></section>` : '<div class="boot">Kosong.</div>';
+    } else {
+      html = fLiked.length ? `<section class="section"><div class="rows">${songRows(fLiked)}</div></section>` : '<div class="boot">Kosong.</div>';
+    }
+    body.innerHTML = html;
+    bindRows(fLiked);
+    bindCards();
+    view.querySelectorAll('.pl-card').forEach((el) => el.addEventListener('click', () => {
+      const c = pls.find((p) => String(p.id) === el.dataset.pl);
+      if (c) openPlaylistDetail(c);
+    }));
+  };
+  q.addEventListener('input', render);
+  view.querySelectorAll('#libTabs .tab').forEach((t) => t.addEventListener('click', () => {
+    tab = t.dataset.lib;
+    view.querySelectorAll('#libTabs .tab').forEach((x) => x.classList.remove('active'));
+    t.classList.add('active');
+    render();
   }));
+  sel.addEventListener('change', render);
   view.querySelector('#newPlBtn').addEventListener('click', () => {
     const n = prompt('Nama playlist baru:', '');
     if (n && n.trim()) { createPlaylist(n.trim()); renderLibrary(); }
   });
   view.querySelector('#importBtn').addEventListener('click', openImportModal);
-  view.querySelector('#clearHist').addEventListener('click', () => {
-    if (!confirm('Hapus semua riwayat putar?')) return;
-    store.history = [];
-    localStorage.setItem('history', '[]');
-    renderLibrary();
-  });
-  const body = view.querySelector('#libBody');
-  const show = (which) => {
-    libTab = which;
-    const rows = which === 'liked'
-      ? liked.map((id) => store.history.find((h) => h.id === id)).filter(Boolean)
-      : store.history;
-    body.innerHTML = rows.length
-      ? `<div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div>`
-      : `<div class="boot">Kosong.</div>`;
-    bindRows(rows);
-  };
-  show('liked');
-  view.querySelectorAll('.tab[data-tab]').forEach((t) => t.addEventListener('click', () => {
-    view.querySelectorAll('.tab[data-tab]').forEach((x) => x.classList.remove('active'));
-    t.classList.add('active');
-    show(t.dataset.tab);
-  }));
+  render();
 }
 
 function openImportModal() {
@@ -271,6 +401,40 @@ function onDownloadsChanged() {
       if (e) playSong(e, { force: true });
     }));
   }).catch(() => { body.innerHTML = '<div class="boot">Gagal memuat.</div>'; });
+}
+
+// Wrapped — ringkasan setahun (dari riwayat putar sesi lokal).
+export function renderWrapped() {
+  const hist = store.history || [];
+  const year = new Date().getFullYear();
+  if (!hist.length) {
+    view.innerHTML = `<h1 class="page-title">Wrapped ${year}</h1><div class="boot">Belum ada riwayat putar. Putar beberapa lagu dulu.</div>`;
+    return;
+  }
+  const byArtist = new Map(); // artist -> count
+  const byTrack = new Map();  // title|artist -> {title,artist,count}
+  let plays = 0, dur = 0;
+  for (const s of hist) {
+    if (!s) continue;
+    plays++;
+    dur += Number(s.duration) || 0;
+    const ar = (s.artist || '—').trim();
+    byArtist.set(ar, (byArtist.get(ar) || 0) + 1);
+    const key = (s.title || '') + '|' + ar;
+    const cur = byTrack.get(key) || { title: s.title || '(untitled)', artist: ar, count: 0 };
+    cur.count++; byTrack.set(key, cur);
+  }
+  const topArtists = [...byArtist.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topTracks = [...byTrack.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  view.innerHTML = `<h1 class="page-title">Wrapped ${year}</h1>
+    <div class="hero" style="margin-bottom:16px"><div><h1 style="font-size:28px">${plays} putar</h1>
+      <div class="sub">${Math.round(dur / 60)} menit diputar · ${hist.length} entri riwayat</div></div></div>
+    <section class="section"><h2 class="section-title">Top Artis</h2><div class="rows">
+      ${topArtists.map(([a, n]) => `<div class="row"><div class="t"><div class="tt">${esc(a)}</div><div class="ta">${n} putar</div></div></div>`).join('')}
+    </div></section>
+    <section class="section"><h2 class="section-title">Top Lagu</h2><div class="rows">
+      ${topTracks.map((t) => `<div class="row"><div class="t"><div class="tt">${esc(t.title)}</div><div class="ta">${esc(t.artist)} · ${t.count}×</div></div></div>`).join('')}
+    </div></section>`;
 }
 
 export function renderDownloads() {
@@ -377,3 +541,5 @@ async function runSearch(query, kind) {
     body.innerHTML = '<div class="boot">Gagal mencari.</div>';
   }
 }
+
+window.runSearch = (q, k) => runSearch(q, k);

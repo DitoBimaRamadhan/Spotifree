@@ -2,23 +2,23 @@
 
 ## Project
 
-- Static HTML/CSS website.
-- Site language: id.
+- Desktop app (Electron) — YouTube Music powered, Spotify-style UI.
+- UI language: id.
 
 ## Development
 
-- Open `index.html` with Live Server or press F5 to preview locally.
-- Edit HTML and CSS directly; no compilation step required.
+- Jalankan `npm start` di `ytmusic-desktop/` (Electron).
+- Build installer: `npm run dist` (electron-builder, target nsis).
 
 ## File structure
 
-- HTML files: `desktop_repo/index.html`, `index.html`
-- CSS files: `css/style.css`
-- Scripts: `desktop/main.js`, `js/app.js`, `js/audio.js`, `js/data.js`, `js/history.js`, `js/radio.js`, `ytmusic-desktop/main.js`, `ytmusic-desktop/preload.js`, `ytmusic-desktop/smoke-e2e.js`, `ytmusic-desktop/smoke-stream.js`, `ytmusic-desktop/smoke-yt.js`
+- HTML: `ytmusic-desktop/ui/index.html`
+- CSS: `ytmusic-desktop/ui/css/style.css`
+- Scripts: `ytmusic-desktop/main.js`, `ytmusic-desktop/preload.js`, `ytmusic-desktop/lib/ytmusic.js`, `ytmusic-desktop/lib/sidecar.js`, `ytmusic-desktop/lib/downloader.js`, `ytmusic-desktop/lib/streamfile.js`, `ytmusic-desktop/lib/spotifyImport.js`, `ytmusic-desktop/ui/js/app.js`, `ytmusic-desktop/ui/js/views.js`, `ytmusic-desktop/ui/js/player.js`, `ytmusic-desktop/smoke-*.js`
 
 ## Source entry points
 
-- `index.html` (96 lines) — ES module script, loads scripts.
+- `ytmusic-desktop/main.js` — Electron main process; renderer = `ui/index.html`.
 
 ## Related instruction files
 
@@ -26,7 +26,7 @@
 
 ## Key Conventions
 
-- Navigation uses anchor links to `#section-id` within `index.html`.
+- Navigation uses anchor links to `#section-id` within `ui/index.html`.
 - Keep assets local; no external dependencies or CDN links unless strictly necessary.
 
 ## Comment style

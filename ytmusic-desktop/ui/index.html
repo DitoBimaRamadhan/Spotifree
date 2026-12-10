@@ -7,6 +7,7 @@
   <title>Spotifree</title>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/parity.css">
 </head>
 <body>
   <canvas id="ambient" aria-hidden="true"></canvas>
@@ -21,6 +22,7 @@
         <button class="nav-item" data-route="search"><span class="ni-ic svg-search"></span><span>Cari</span></button>
         <button class="nav-item" data-route="library"><span class="ni-ic svg-library"></span><span>Koleksi</span></button>
         <button class="nav-item" data-route="downloads"><span class="ni-ic svg-dl"></span><span>Unduhan</span></button>
+        <button class="nav-item" data-route="wrapped"><span class="ni-ic svg-wrapped"></span><span>Wrapped</span></button>
       </nav>
       <div class="rail-head">Tema</div>
       <div class="themes" id="themeRow">
@@ -54,6 +56,7 @@
       </div>
       <div class="pb-center">
         <div class="pb-buttons">
+          <button class="icon-btn" id="autoBtn" aria-label="Autoplay">Auto</button>
           <button class="icon-btn" id="shuffleBtn" aria-label="Acak"><span class="svg-shuffle"></span></button>
           <button class="icon-btn" id="prevBtn" aria-label="Sebelumnya"><span class="svg-prev"></span></button>
           <button class="play-btn" id="playBtn" aria-label="Putar/hentikan">
@@ -70,6 +73,7 @@
         </div>
       </div>
       <div class="pb-volume">
+        <button class="icon-btn" id="xfadeBtn" aria-label="Crossfade">XF 0s</button>
         <button class="icon-btn" id="rateBtn" aria-label="Kecepatan putar">1×</button>
         <button class="icon-btn" id="sleepBtn" aria-label="Sleep timer">🌙</button>
         <button class="icon-btn" id="volIcon" aria-label="Bisukan"><span class="svg-vol"></span></button>

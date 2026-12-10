@@ -1,10 +1,10 @@
 // app.js — boot, routing, themes, ambient background, lyrics panel.
-import { store, bindUI, fmt, playAt, moveQueue, removeFromQueue, clearQueue } from './player.js';
-import { renderHome, renderSearch, renderLibrary, renderDownloads } from './views.js';
+import { store, bindUI, fmt, playAt, moveQueue, removeFromQueue, clearQueue, playSong, next, prev, toggle, toggleShuffle, cycleRepeat } from './player.js';
+import { renderHome, renderSearch, renderLibrary, renderDownloads, renderWrapped } from './views.js';
 
 const view = document.getElementById('view');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ROUTES = { home: renderHome, search: renderSearch, library: renderLibrary, downloads: renderDownloads };
+const ROUTES = { home: renderHome, search: renderSearch, library: renderLibrary, downloads: renderDownloads, wrapped: renderWrapped };
 let currentRoute = null;
 
 function setActive(route) {
@@ -12,12 +12,13 @@ function setActive(route) {
   document.querySelectorAll('.nav-item[data-route]').forEach((b) => b.classList.toggle('active', b.dataset.route === route));
 }
 
-const TITLES = { home: 'Beranda', search: 'Cari', library: 'Koleksi', downloads: 'Unduhan' };
+const TITLES = { home: 'Beranda', search: 'Cari', library: 'Koleksi', downloads: 'Unduhan', wrapped: 'Wrapped' };
 function go(route) {
   setActive(route);
   document.getElementById('tbTitle').textContent = TITLES[route] || 'Spotifree';
   (ROUTES[route] || renderHome)();
 }
+window.goRoute = (r) => go(r);
 
 // --- theme ---
 function applyTheme(name) {
@@ -102,8 +103,8 @@ function tickLyrics() {
 }
 document.getElementById('audio').addEventListener('timeupdate', () => { if (store.current && store.current.id !== lyricSong) loadLyrics(); tickLyrics(); });
 
-function saveCurrentToPlaylist() {
-  const s = store.current;
+function saveCurrentToPlaylist(song) {
+  const s = song || store.current;
   if (!s) { toast('Tidak ada lagu yang sedang diputar'); return; }
   let pls = [];
   try { pls = JSON.parse(localStorage.getItem('playlists') || '[]'); } catch {}
@@ -138,6 +139,83 @@ function saveCurrentToPlaylist() {
   m.querySelector('#plCancel').onclick = () => m.remove();
 }
 
+// --- right-click context menu (parity Spotify) ---
+function closeCtx() { document.querySelector('.ctxmenu')?.remove(); }
+function openCtx(e, song) {
+  e.preventDefault();
+  closeCtx();
+  if (!song) return;
+  const m = document.createElement('div');
+  m.className = 'ctxmenu';
+  const items = [
+    ['▶ Putar sekarang', () => playSong({ ...song }, { force: true })],
+    ['⏭ Putar berikutnya', () => { store.queue.splice(store.index + 1, 0, song); toast('Dijadwalkan berikutnya'); }],
+    ['➕ Tambah ke antrian', () => { store.queue.push(song); toast('Ditambah ke antrian'); }],
+    ['♡ Simpan ke playlist', () => saveCurrentToPlaylist(song)],
+  ];
+  if (song.artist) items.push(['✦ Buka artis', () => window.runSearch(song.artist, 'artist')]);
+  if (song.album) items.push(['💿 Buka album', () => window.runSearch(song.album, 'album')]);
+  for (const [label, fn] of items) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => { closeCtx(); fn(); });
+    m.appendChild(b);
+  }
+  document.body.appendChild(m);
+  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
+  document.addEventListener('click', closeCtx, { once: true });
+}
+window.openCtx = openCtx;
+
+// --- now-playing besar (klik artwork): progress + kontrol ---
+function openNowPlaying() {
+  const s = store.current;
+  if (!s) return;
+  const ov = document.createElement('div');
+  ov.className = 'npoverlay';
+  ov.innerHTML = `<button class="npclose" aria-label="Tutup">✕</button>
+    <img class="npimg" src="${esc(s.thumb || '')}" alt="" onerror="this.style.display='none'">
+    <div class="nptitle">${esc(s.title)}</div>
+    <div class="npartist">${esc(s.artist || '')}</div>
+    <div class="npalbum">${esc(s.album || '')}</div>
+    <div class="npprog"><span class="nptime" id="npCur">0:00</span><input type="range" id="npSeek" min="0" max="100" step="0.1" value="0"><span class="nptime" id="npDur">0:00</span></div>
+    <div class="npbtns">
+      <button id="npPrev" aria-label="Sebelumnya">⏮</button>
+      <button id="npPlay" aria-label="Putar/hentikan">⏯</button>
+      <button id="npNext" aria-label="Berikutnya">⏭</button>
+    </div>
+    <div class="npbtns npsec">
+      <button id="npShuffle" aria-label="Acak">🔀</button>
+      <button id="npRepeat" aria-label="Ulangi">🔁</button>
+    </div>`;
+  document.body.appendChild(ov);
+  const audio = document.getElementById('audio');
+  const seek = ov.querySelector('#npSeek'), cur = ov.querySelector('#npCur'), dur = ov.querySelector('#npDur'), playBtn = ov.querySelector('#npPlay');
+  const sh = ov.querySelector('#npShuffle'), rep = ov.querySelector('#npRepeat');
+  const tick = () => {
+    const d = audio.duration || 0, t = audio.currentTime || 0;
+    cur.textContent = fmt(t); dur.textContent = fmt(d);
+    if (d) seek.value = (t / d) * 100;
+    playBtn.classList.toggle('playing', !audio.paused);
+    sh.classList.toggle('on', store.shuffle);
+    rep.classList.toggle('on', store.repeat !== 'off');
+  };
+  tick();
+  const iv = setInterval(tick, 500);
+  const close = () => { clearInterval(iv); ov.remove(); };
+  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+  ov.querySelector('.npclose').addEventListener('click', close);
+  ov.querySelector('#npPrev').addEventListener('click', prev);
+  ov.querySelector('#npNext').addEventListener('click', next);
+  ov.querySelector('#npPlay').addEventListener('click', toggle);
+  sh.addEventListener('click', () => { toggleShuffle(); tick(); });
+  rep.addEventListener('click', () => { cycleRepeat(); tick(); });
+  seek.addEventListener('change', () => { const d = audio.duration || 0; if (d) audio.currentTime = (seek.value / 100) * d; });
+}
+const pbArtEl = document.getElementById('pbArt');
+if (pbArtEl) pbArtEl.addEventListener('click', openNowPlaying);
+
 function renderQueue() {
   const body = document.getElementById('queueBody');
   const list = store.queue;
@@ -148,7 +226,7 @@ function renderQueue() {
     return;
   }
   body.innerHTML = `<div class="q-toolbar"><span class="q-count">${list.length} lagu</span><button class="q-btn" id="qClear">Kosongkan</button><button class="q-btn" id="qSave">＋ Simpan</button></div>` +
-    list.map((s, i) => `<div class="lp-line qrow ${i === store.index ? 'active' : ''}" data-i="${i}">
+    list.map((s, i) => `<div class="lp-line qrow ${i === store.index ? 'active' : ''}" data-i="${i}" draggable="true">
       <div class="q-main"><b>${esc(s.title)}</b><br><span class="q-art">${esc(s.artist || '')}</span></div>
       <span class="q-act" data-act="up" title="Naik">▲</span>
       <span class="q-act" data-act="down" title="Turun">▼</span>
@@ -180,6 +258,40 @@ function onQueueClick(e) {
     if (i >= 0 && store.queue[i]) { playAt(store.queue, i); setTimeout(renderQueue, 400); }
   }
 }
+
+// --- drag & drop reorder (parity Spotify) ---
+let dragFrom = -1;
+const qBody = document.getElementById('queueBody');
+qBody.addEventListener('dragstart', (e) => {
+  const row = e.target.closest('.qrow');
+  if (!row) return;
+  dragFrom = Number(row.dataset.i);
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(dragFrom));
+  row.classList.add('dragging');
+});
+qBody.addEventListener('dragover', (e) => {
+  const row = e.target.closest('.qrow');
+  if (!row || dragFrom < 0) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+});
+qBody.addEventListener('drop', (e) => {
+  const row = e.target.closest('.qrow');
+  if (!row || dragFrom < 0) return;
+  e.preventDefault();
+  const to = Number(row.dataset.i);
+  if (to !== dragFrom) {
+    const [it] = store.queue.splice(dragFrom, 1);
+    store.queue.splice(to, 0, it);
+    if (store.index === dragFrom) store.index = to;
+    else if (dragFrom < store.index && to >= store.index) store.index--;
+    else if (dragFrom > store.index && to <= store.index) store.index++;
+  }
+  dragFrom = -1;
+  renderQueue();
+});
+qBody.addEventListener('dragend', () => { dragFrom = -1; renderQueue(); });
 
 let lastQueueSig = '';
 

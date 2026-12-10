@@ -1,0 +1,95 @@
+/* Fase 1 parity Spotify — context menu, library filter/grid, crossfade toggle */
+
+.ctxmenu {
+  position: fixed;
+  z-index: 200;
+  min-width: 200px;
+  background: #181818;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .55);
+}
+.ctxmenu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctxmenu button:hover { background: #282828; }
+
+.icon-btn.on { color: var(--accent, #1db954); }
+
+.qrow[draggable="true"] { cursor: grab; }
+.qrow[draggable="true"]:active { cursor: grabbing; }
+.qrow.dragging { opacity: .45; border: 1px dashed var(--muted, #6a6a6a); }
+
+.libhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.libbar { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.libbar input {
+  width: 100%;
+  max-width: 340px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: #242424;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.libbar .tabs { flex-wrap: wrap; }
+#libTabs .tab.active { background: #fff; color: #000; }
+
+.npoverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(0, 0, 0, .85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+}
+.npoverlay .npclose {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  background: none;
+  border: 0;
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+}
+.npimg {
+  width: min(64vw, 420px);
+  height: min(64vw, 420px);
+  object-fit: cover;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
+}
+.nptitle { color: #fff; font-size: 22px; font-weight: 700; text-align: center; }
+.npartist { color: #b3b3b3; font-size: 16px; text-align: center; }
+.npalbum { color: #7a7a7a; font-size: 14px; text-align: center; }
+.npprog { display: flex; align-items: center; gap: 10px; width: min(80vw, 520px); color: #b3b3b3; font-size: 13px; }
+.npprog input { flex: 1; }
+.npbtns { display: flex; gap: 28px; align-items: center; margin-top: 8px; }
+.npbtns button { background: none; border: 0; color: #fff; font-size: 26px; cursor: pointer; }
+.npbtns button#npPlay { font-size: 40px; }
+.npbtns.npsec { gap: 18px; }
+.npbtns button.on { color: var(--accent, #1db954); }
