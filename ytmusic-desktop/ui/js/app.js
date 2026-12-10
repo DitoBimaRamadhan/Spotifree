@@ -233,7 +233,15 @@ function renderQueue() {
       <span class="q-act q-x" data-act="rm" title="Hapus">✕</span>
     </div>`).join('');
   body.querySelector('#qClear')?.addEventListener('click', () => { clearQueue(); renderQueue(); });
-  body.querySelector('#qSave')?.addEventListener('click', saveCurrentToPlaylist);
+  body.querySelector('#qSave')?.addEventListener('click', () => {
+    const name = prompt('Nama playlist baru:', 'Antrian');
+    if (!name || !name.trim()) return;
+    let pls = [];
+    try { pls = JSON.parse(localStorage.getItem('playlists') || '[]'); } catch {}
+    pls.unshift({ id: 'p' + Date.now(), name: name.trim(), songs: store.queue.slice(), created: true, matched: 0, total: store.queue.length, at: Date.now() });
+    localStorage.setItem('playlists', JSON.stringify(pls.slice(0, 40)));
+    toast(`Antrian disimpan sebagai "${name.trim()}"`);
+  });
 }
 
 // Satu handler delegated untuk panel antrian — diregistrasi sekali di init agar

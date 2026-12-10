@@ -332,7 +332,9 @@ export function renderLibrary() {
     } else if (tab === 'albums') {
       html = fAlb.length ? `<section class="section"><div class="cards">${fAlb.map(cardFromLike).join('')}</div></section>` : '<div class="boot">Kosong.</div>';
     } else {
-      html = fLiked.length ? `<section class="section"><div class="rows">${songRows(fLiked)}</div></section>` : '<div class="boot">Kosong.</div>';
+      html = fLiked.length
+        ? `<section class="section"><button class="tab" id="playLiked" style="background:var(--accent);color:#000;font-weight:700;margin-bottom:10px">▶ Putar semua</button><div class="rows">${songRows(fLiked)}</div></section>`
+        : '<div class="boot">Kosong.</div>';
     }
     body.innerHTML = html;
     bindRows(fLiked);
