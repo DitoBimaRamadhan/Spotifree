@@ -504,16 +504,7 @@ export function bindUI() {
     else if (e.key === 'r' || e.key === 'R') cycleRepeat();
     else if (e.key === 'l' || e.key === 'L') toggleLike();
     else if (e.key === 'm' || e.key === 'M') { toggleMute(); }
-    else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      store.lastVol = Math.min(100, store.lastVol + 5);
-      updateVol();
-    }
-    else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      store.lastVol = Math.max(0, store.lastVol - 5);
-      updateVol();
-    }
+    // Catatan: ↑/↓ sengaja TIDAK di-intercept — biarkan scroll vertikal normal.
   });
 
   updateArt();
