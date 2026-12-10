@@ -17,8 +17,23 @@ function go(route) {
   setActive(route);
   document.getElementById('tbTitle').textContent = TITLES[route] || 'Spotifree';
   (ROUTES[route] || renderHome)();
+  window.__navPush?.(route, () => go(route));
 }
 window.goRoute = (r) => go(r);
+
+// --- nav stack / tombol kembali ---
+const navStack = [];
+const backBtn = document.getElementById('tbBack');
+function updateBack() { if (backBtn) backBtn.classList.toggle('active', navStack.length > 1); }
+window.__navPush = (label, restore) => { navStack.push({ label, restore }); updateBack(); };
+window.backNav = () => {
+  if (navStack.length <= 1) return;
+  navStack.pop();
+  const prev = navStack[navStack.length - 1];
+  if (prev) prev.restore();
+  updateBack();
+};
+if (backBtn) backBtn.addEventListener('click', () => window.backNav());
 
 // --- theme ---
 function applyTheme(name) {
