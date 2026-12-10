@@ -32,6 +32,12 @@ fn port_tally(log: &[serde_json::Value]) -> serde_json::Value {
     stats_rs::port::tally(serde_json::json!(log)).unwrap_or(serde_json::json!({}))
 }
 
+// stats-rs: wrapped_data(log, year) -> ringkasan per-tahun
+fn port_wrapped(log: &[serde_json::Value], year: u64) -> serde_json::Value {
+    stats_rs::port::wrapped_data(serde_json::json!(log), serde_json::json!(year))
+        .unwrap_or(serde_json::json!({}))
+}
+
 fn track_log(t: &Track) -> serde_json::Value {
     serde_json::json!({
         "id": t.id, "title": t.title, "artist": t.artist,
@@ -62,6 +68,7 @@ enum Panel {
     Stats,
     Queue,
     Lyrics,
+    Wrapped,
 }
 
 impl Default for App {
@@ -233,6 +240,61 @@ impl App {
             }
         }
         if let Some(tracks) = tally.get("topTracks").and_then(|v| v.as_array()) {
+            if !tracks.is_empty() {
+                ui.strong("Top Lagu");
+                for t in tracks.iter().take(8) {
+                    ui.label(format!(
+                        "{} — {} ({})",
+                        t["title"].as_str().unwrap_or("—"),
+                        t["artist"].as_str().unwrap_or(""),
+                        t["plays"].as_u64().unwrap_or(0)
+                    ));
+                }
+            }
+        }
+    }
+
+    fn wrapped_panel(&mut self, ui: &mut egui::Ui) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let year = 1970 + now / 31_536_000;
+        let wrapped = port_wrapped(&self.history, year);
+        let plays = wrapped.get("plays").and_then(|v| v.as_i64()).unwrap_or(0);
+        if plays == 0 {
+            ui.label(format!("Belum ada riwayat putar di {year}."));
+            return;
+        }
+        let seconds = wrapped
+            .get("seconds")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let per_play = wrapped
+            .get("secPerPlay")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
+        ui.heading(format!("Wrapped {year}"));
+        ui.label(format!(
+            "{plays} putar · {} jam · {} detik/putar",
+            (seconds / 3600.0) as u64,
+            per_play
+        ));
+        ui.separator();
+        if let Some(artists) = wrapped.get("topArtists").and_then(|v| v.as_array()) {
+            if !artists.is_empty() {
+                ui.strong("Top Artis");
+                for a in artists.iter().take(5) {
+                    ui.label(format!(
+                        "{} — {} putar",
+                        a["name"].as_str().unwrap_or("—"),
+                        a["plays"].as_u64().unwrap_or(0)
+                    ));
+                }
+                ui.separator();
+            }
+        }
+        if let Some(tracks) = wrapped.get("topTracks").and_then(|v| v.as_array()) {
             if !tracks.is_empty() {
                 ui.strong("Top Lagu");
                 for t in tracks.iter().take(8) {
@@ -452,6 +514,12 @@ impl eframe::App for App {
                     self.show_panel = Panel::Lyrics;
                     self.load_lyrics();
                 }
+                if ui
+                    .selectable_label(self.show_panel == Panel::Wrapped, "Wrapped")
+                    .clicked()
+                {
+                    self.show_panel = Panel::Wrapped;
+                }
             });
             match self.show_panel {
                 Panel::Stats => {
@@ -471,6 +539,10 @@ impl eframe::App for App {
                     } else {
                         ui.label("Klik Lirik untuk memuat.");
                     }
+                    return;
+                }
+                Panel::Wrapped => {
+                    self.wrapped_panel(ui);
                     return;
                 }
                 Panel::Catalog => {}
