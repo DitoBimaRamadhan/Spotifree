@@ -1,27 +1,29 @@
 # ui-native — Spotifree Rust native UI
 
-Migrasi paksa UI penuh ke Rust (egui/eframe). v0.2 = fondasi + reuse crate.
+Jalur B migrasi desktop: UI penuh Rust (egui/eframe + rodio) + **sidecar Node**
+(`ytmusic-desktop/lib/sidecar.js`) untuk youtubei.js/yt-dlp. Tanpa Electron/Chromium
+(~25MB vs ~327MB unpacked).
 
-## Status (v0.2)
+## Status (v1.5.0)
 
 - ✅ Jendela native (eframe/egui) — launch & berjalan di Windows (gnu+MinGW).
-- ✅ Data: port `js/data.js` → `src/data.rs` (`Track`, `local_tracks`,
-  `fetch_jamendo`, `fetch_itunes`, `fetch_music`).
-- ✅ Pemutar: `src/player.rs` (rodio) — antrean, play/pause/next/prev,
-  volume; stream URL (preview iTunes/Jamendo) via `reqwest` blocking.
+- ✅ Data: `src/data.rs` — `Track`, katalog lokal, `fetch_jamendo`, `fetch_itunes`,
+  `fetch_music`.
+- ✅ Pemutar: `src/player.rs` (rodio) — antrean, play/pause/next/prev, volume,
+  shuffle/repeat/kecepatan; stream URL via `reqwest` blocking.
 - ✅ **Reuse crate Rust terverifikasi** (rust-anything) via path-dependency:
-  - `util-rs::port::fmt_time` → durasi di daftar lagu.
-  - `match-rs::port::score` → skor kecocokan di hasil pencarian.
-  - `stats-rs::port::tally` → ringkasan (jumlah lagu/menit) di panel.
-- ✅ UI: panel atas (kontrol + volume), pencarian, daftar katalog lokal/hasil.
+  - `util-rs::port::fmt_time`, `match-rs::port::score`, `stats-rs::port::tally`.
+- ✅ **Sidecar YouTube** (`src/ytclient.rs` → `lib/sidecar.js`): cari + stream audio
+  (getAudio, itag 140 AAC) + lirik sinkron YT. rodio dikonfigurasi
+  `symphonia-isomp4`+`symphonia-aac` utk decode m4a/mp4.
+- ✅ Lirik + sleep timer + synth offline (seed→sinyal).
+- ✅ NSIS installer (`packaging/installer.nsi`).
 
 ## Belum (TODO)
 
-- ⛔ UII fallback sintetis WebAudio (`play_synth` placeholder) — perlu port
-  generator (seed→sinyal) atau source audio lokal.
-- ⛔ View lain: pustaka, playlist, stats, Wrapped, riwayat, radio tree.
+- ⛔ View lain: pustaka, playlist, Wrapped, crossfade, autoplay lanjutan.
 - ⛔ Persistensi (`localStorage` → config file).
-- ⛔ Lirik, sleep timer, crossfade, autoplay (logika ada di JS, belum diport).
+- ⛔ Download yt-dlp (sidecar `downloader.js` belum di-wire).
 
 ## Build / jalankan
 

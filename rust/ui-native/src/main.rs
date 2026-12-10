@@ -4,10 +4,12 @@
 mod data;
 mod player;
 mod synth;
+mod ytclient;
 
 use data::Track;
 use eframe::egui;
 use player::Player;
+use ytclient::YtClient;
 
 // — file port Rust yang terverifikasi (rust-anything) —
 // util-rs: fmt_time/initials/cover_style; stats-rs: tally; match-rs: score.
@@ -45,9 +47,10 @@ struct App {
     searched: bool,
     history: Vec<serde_json::Value>, // riwayat putar sesi ini
     show_panel: Panel,
-    sleep_remain: i64,  // detik tersisa sleep timer; 0 = nonaktif
-    lyrics: String,     // lirik lagu aktif (kosong = belum dimuat)
+    sleep_remain: i64, // detik tersisa sleep timer; 0 = nonaktif
+    lyrics: String,    // lirik lagu aktif (kosong = belum dimuat)
     lyrics_loading: bool,
+    yt: Option<YtClient>, // sidecar Node (youtubei.js); None = gagal spawn
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -71,6 +74,7 @@ impl Default for App {
             sleep_remain: 0,
             lyrics: String::new(),
             lyrics_loading: false,
+            yt: spawn_sidecar(),
         }
     }
 }
@@ -83,11 +87,32 @@ impl App {
             self.results.clear();
             return;
         }
-        self.results = data::fetch_music(&q);
+        // Sidecar YouTube dulu; fallback ke iTunes/Jamendo bila gagal/tak ada.
+        let mut got_yt = false;
+        if let Some(yt) = &mut self.yt {
+            match yt.search_music(&q, "song") {
+                Ok(mut v) if !v.is_empty() => {
+                    self.results.append(&mut v);
+                    got_yt = true;
+                }
+                _ => {}
+            }
+        }
+        if !got_yt {
+            self.results = data::fetch_music(&q);
+        }
         self.searched = true;
     }
 
-    fn play_track(&mut self, t: Track) {
+    fn play_track(&mut self, mut t: Track) {
+        // Resolve URL stream YouTube lewat sidecar sebelum diputar.
+        if t.provider == "YouTube" && t.src.is_empty() {
+            if let Some(yt) = &mut self.yt {
+                if let Ok(Some(url)) = yt.resolve_audio(&t.id) {
+                    t.src = url;
+                }
+            }
+        }
         self.history.push(track_log(&t));
         self.lyrics.clear();
         self.lyrics_loading = false;
@@ -107,6 +132,26 @@ impl App {
         };
         self.lyrics_loading = true;
         self.lyrics = "Mencari lirik…".into();
+        // Lagu YouTube → lirik sinkron via sidecar (youtubei.js), kalau ada.
+        if t.provider == "YouTube" {
+            if let Some(yt) = &mut self.yt {
+                if let Ok(v) = yt.lyrics(&t.id) {
+                    if let Some(lines) = v.get("lines").and_then(|x| x.as_array()) {
+                        let n = lines.len().min(60);
+                        let text: Vec<String> = lines[..n]
+                            .iter()
+                            .filter_map(|l| l["text"].as_str())
+                            .map(String::from)
+                            .collect();
+                        if !text.is_empty() {
+                            self.lyrics = text.join("\n");
+                            self.lyrics_loading = false;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
         let url = format!(
             "https://lrclib.net/api/get?artist_name={}&track_name={}",
             urlencode(&t.artist),
@@ -132,7 +177,11 @@ impl App {
         let tally = port_tally(&self.history);
         let seconds = tally.get("seconds").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let plays = tally.get("plays").and_then(|v| v.as_u64()).unwrap_or(0);
-        ui.label(format!("Sesi ini: {} putar · {} menit", plays, (seconds / 60.0) as u64));
+        ui.label(format!(
+            "Sesi ini: {} putar · {} menit",
+            plays,
+            (seconds / 60.0) as u64
+        ));
         ui.separator();
         if let Some(artists) = tally.get("topArtists").and_then(|v| v.as_array()) {
             if !artists.is_empty() {
@@ -197,6 +246,20 @@ impl App {
     }
 }
 
+// Repo root = dua tingkat di atas rust/ui-native (CARGO_MANIFEST_DIR).
+fn repo_root() -> String {
+    let manifest = env!("CARGO_MANIFEST_DIR");
+    std::path::Path::new(manifest)
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| manifest.to_string())
+}
+
+fn spawn_sidecar() -> Option<YtClient> {
+    YtClient::spawn(&repo_root())
+}
+
 fn urlencode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -242,17 +305,18 @@ impl eframe::App for App {
                     }
                 }
                 if ui
-                    .toggle_value(
-                        &mut self.player.as_mut().is_some_and(|p| p.shuffle),
-                        "Acak",
-                    )
+                    .toggle_value(&mut self.player.as_mut().is_some_and(|p| p.shuffle), "Acak")
                     .clicked()
                 {
                     if let Some(p) = &mut self.player {
                         p.toggle_shuffle();
                     }
                 }
-                let repeat_lbl = match self.player.as_ref().map_or(player::Repeat::Off, |p| p.repeat) {
+                let repeat_lbl = match self
+                    .player
+                    .as_ref()
+                    .map_or(player::Repeat::Off, |p| p.repeat)
+                {
                     player::Repeat::Off => "↻",
                     player::Repeat::All => "↻✓",
                     player::Repeat::One => "↻1",
@@ -317,16 +381,28 @@ impl eframe::App for App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui.selectable_label(self.show_panel == Panel::Catalog, "Katalog").clicked() {
+                if ui
+                    .selectable_label(self.show_panel == Panel::Catalog, "Katalog")
+                    .clicked()
+                {
                     self.show_panel = Panel::Catalog;
                 }
-                if ui.selectable_label(self.show_panel == Panel::Stats, "Statistik").clicked() {
+                if ui
+                    .selectable_label(self.show_panel == Panel::Stats, "Statistik")
+                    .clicked()
+                {
                     self.show_panel = Panel::Stats;
                 }
-                if ui.selectable_label(self.show_panel == Panel::Queue, "Antrean").clicked() {
+                if ui
+                    .selectable_label(self.show_panel == Panel::Queue, "Antrean")
+                    .clicked()
+                {
                     self.show_panel = Panel::Queue;
                 }
-                if ui.selectable_label(self.show_panel == Panel::Lyrics, "Lirik").clicked() {
+                if ui
+                    .selectable_label(self.show_panel == Panel::Lyrics, "Lirik")
+                    .clicked()
+                {
                     self.show_panel = Panel::Lyrics;
                     self.load_lyrics();
                 }
