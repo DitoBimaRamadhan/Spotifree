@@ -14,6 +14,7 @@ function setActive(route) {
 
 const TITLES = { home: 'Beranda', search: 'Cari', library: 'Koleksi', downloads: 'Unduhan', wrapped: 'Wrapped' };
 function go(route) {
+  window.__npClose?.();
   setActive(route);
   document.getElementById('tbTitle').textContent = TITLES[route] || 'Spotifree';
   (ROUTES[route] || renderHome)();
@@ -187,6 +188,7 @@ window.openCtx = openCtx;
 function openNowPlaying() {
   const s = store.current;
   if (!s) return;
+  if (window.__npClose) { window.__npClose(); }
   const ov = document.createElement('div');
   ov.className = 'npoverlay';
   ov.innerHTML = `<button class="npclose" aria-label="Tutup">✕</button>
@@ -219,7 +221,8 @@ function openNowPlaying() {
   };
   tick();
   const iv = setInterval(tick, 500);
-  const close = () => { clearInterval(iv); ov.remove(); };
+  const close = () => { clearInterval(iv); if (window.__npClose === close) window.__npClose = null; ov.remove(); };
+  window.__npClose = close;
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   ov.querySelector('.npclose').addEventListener('click', close);
   ov.querySelector('#npPrev').addEventListener('click', prev);
