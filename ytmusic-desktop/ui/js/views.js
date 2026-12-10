@@ -62,10 +62,20 @@ function bindRows(list) {
   });
 }
 
+// Id lagu yang berasal dari playlist "kecualikan dari profil selera".
+function excludedTasteIds() {
+  const s = new Set();
+  for (const p of loadPlaylists()) {
+    if (p.excludeTaste) for (const x of p.songs || []) if (x?.id) s.add(x.id);
+  }
+  return s;
+}
+
 function homeRecents() {
+  const blocked = excludedTasteIds();
   const seen = new Set(), rows = [];
   for (const h of store.history) {
-    if (!h || !h.id || seen.has(h.id)) continue;
+    if (!h || !h.id || seen.has(h.id) || blocked.has(h.id)) continue;
     seen.add(h.id); rows.push(h);
     if (rows.length >= 8) break;
   }
@@ -113,6 +123,7 @@ async function forYouShelves() {
 
 // Discover Weekly — 30 lagu baru dari artis favorit (dedup vs riwayat).
 async function discoverWeekly() {
+  const blocked = excludedTasteIds();
   const counts = new Map();
   for (const h of store.history) {
     if (!h || !h.artist) continue;
@@ -139,10 +150,11 @@ async function discoverWeekly() {
 
 // Daily Mix — kelompokkan lagu disukai per artis (parity Spotify).
 async function dailyMixShelves() {
+  const blocked = excludedTasteIds();
   const liked = [...store.liked].map((id) => store.history.find((h) => h.id === id)).filter(Boolean);
   const byArtist = new Map();
   for (const s of liked) {
-    if (!s?.artist) continue;
+    if (!s?.artist || blocked.has(s.id)) continue;
     const k = String(s.artist).trim();
     if (!byArtist.has(k)) byArtist.set(k, []);
     if (byArtist.get(k).length < 8) byArtist.get(k).push(s);
@@ -265,6 +277,8 @@ function openPlaylistDetail(pl) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <button class="tab" id="plPlay" style="background:var(--accent);color:#000;font-weight:700">▶ Putar semua</button>
       <button class="tab" id="plRen">✎ Ganti nama</button>
+      <button class="tab" id="plPin">📌 ${pl.pinned ? 'Pin aktif' : 'Pin'}</button>
+      <button class="tab" id="plEx">⛔ ${pl.excludeTaste ? 'Taste: kecualikan' : 'Taste: ikut'}</button>
       <button class="tab" id="plDel">🗑 Hapus</button>
       <button class="tab" id="plClose">Tutup</button>
     </div>
@@ -316,6 +330,12 @@ function openPlaylistDetail(pl) {
     const n = prompt('Nama baru:', pl.name);
     if (n && n.trim()) { saveThis({ name: n.trim() }); m.remove(); renderLibrary(); }
   };
+  m.querySelector('#plPin').onclick = () => {
+    saveThis({ pinned: !pl.pinned }); m.remove(); renderLibrary();
+  };
+  m.querySelector('#plEx').onclick = () => {
+    saveThis({ excludeTaste: !pl.excludeTaste }); m.remove(); renderLibrary();
+  };
   m.querySelector('#plDel').onclick = () => {
     if (confirm(`Hapus playlist "${pl.name}"?`)) { deletePlaylist(pl.id); m.remove(); renderLibrary(); }
   };
@@ -354,7 +374,7 @@ function cardFromLike(c) {
 }
 
 export function renderLibrary() {
-  const pls = loadPlaylists();
+  const pls = loadPlaylists().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const likedSongs = buildLiked();
   const artists = buildArtists(likedSongs).concat(loadFollowedArtists());
   const albums = buildAlbums(likedSongs).concat(loadSavedAlbums());
@@ -362,6 +382,7 @@ export function renderLibrary() {
     <div class="libhead">
       <h1 class="page-title">Koleksi</h1>
       <div style="display:flex;gap:8px">
+        <button class="tab" id="aiPlBtn" style="background:linear-gradient(90deg,#7b2ff7,#f107a3);color:#fff;font-weight:700">✨ AI Playlist</button>
         <button class="tab" id="newPlBtn" style="background:var(--accent);color:#000;font-weight:700">＋ Playlist baru</button>
         <button class="tab" id="importBtn" style="background:var(--accent);color:#000;font-weight:700">＋ Import playlist</button>
       </div></div>
@@ -462,6 +483,21 @@ export function renderLibrary() {
     if (n && n.trim()) { createPlaylist(n.trim()); renderLibrary(); }
   });
   view.querySelector('#importBtn').addEventListener('click', openImportModal);
+  const aiBtn = view.querySelector('#aiPlBtn');
+  if (aiBtn) aiBtn.addEventListener('click', () => {
+    const prompt = window.prompt('AI Playlist — suasana hati / aktivitas?', 'chill senja');
+    if (!prompt || !prompt.trim()) return;
+    window.api.search(prompt.trim(), 'song').then((r) => {
+      const songs = (r.songs || []).slice(0, 20);
+      if (!songs.length) { toast('Tidak ditemukan lagu untuk itu'); return; }
+      const pls = loadPlaylists();
+      const name = 'AI: ' + prompt.trim().slice(0, 30);
+      pls.unshift({ id: 'p' + Date.now(), name, songs, created: true, matched: 0, total: songs.length, at: Date.now() });
+      savePlaylists(pls);
+      toast(`AI Playlist dibuat: "${name}" (${songs.length} lagu)`);
+      renderLibrary();
+    }).catch(() => toast('Gagal membuat AI Playlist'));
+  });
   render();
 }
 
