@@ -106,6 +106,13 @@ impl YtClient {
     pub fn lyrics(&mut self, video_id: &str) -> Result<serde_json::Value, String> {
         self.call("getYTLyrics", serde_json::json!([video_id]))
     }
+
+    /// Radio dari videoId sebagai seed — kandidat berikutnya (up-next).
+    pub fn up_next(&mut self, video_id: &str) -> Result<Vec<Track>, String> {
+        let r = self.call("getUpNext", serde_json::json!([video_id]))?;
+        let arr = r.as_array().cloned().unwrap_or_default();
+        Ok(arr.iter().filter_map(song_to_track).collect())
+    }
 }
 
 impl Drop for YtClient {

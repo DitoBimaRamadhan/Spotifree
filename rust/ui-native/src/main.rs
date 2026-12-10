@@ -60,6 +60,7 @@ struct App {
     yt: Option<YtClient>, // sidecar Node (youtubei.js); None = gagal spawn
     cfg: config::Config,
     cfg_dirty: bool,
+    new_pl_name: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -69,6 +70,7 @@ enum Panel {
     Queue,
     Lyrics,
     Wrapped,
+    Playlist,
 }
 
 impl Default for App {
@@ -89,6 +91,7 @@ impl Default for App {
             yt: spawn_sidecar(),
             cfg,
             cfg_dirty: false,
+            new_pl_name: String::new(),
         };
         if let Some(p) = app.player.as_mut() {
             p.set_volume(vol);
@@ -309,6 +312,105 @@ impl App {
         }
     }
 
+    fn start_radio(&mut self, t: &Track) {
+        // Radio: jadikan lagu sbg seed, ambil up-next dari sidecar bila YouTube.
+        let mut seed = t.clone();
+        if seed.provider == "YouTube" && seed.src.is_empty() {
+            if let Some(yt) = &mut self.yt {
+                if let Ok(Some(url)) = yt.resolve_audio(&seed.id) {
+                    seed.src = url;
+                }
+            }
+        }
+        let mut queue = vec![seed];
+        if t.provider == "YouTube" {
+            if let Some(yt) = &mut self.yt {
+                if let Ok(v) = yt.up_next(&t.id) {
+                    queue.extend(v);
+                }
+            }
+        }
+        if let Some(p) = &mut self.player {
+            p.set_queue(queue);
+            p.play();
+        }
+    }
+
+    fn save_playlist(&mut self, name: &str, tracks: Vec<crate::data::Track>) {
+        if name.trim().is_empty() {
+            return;
+        }
+        let mut pls = self.cfg.playlists.clone();
+        if let Some(pl) = pls.iter_mut().find(|p| p.name == name) {
+            pl.tracks = tracks;
+        } else {
+            pls.push(config::Playlist {
+                name: name.trim().to_string(),
+                tracks,
+            });
+        }
+        self.cfg.playlists = pls;
+        self.cfg_dirty = true;
+    }
+
+    fn add_to_playlist(&mut self, name: &str, t: &Track) {
+        let mut pls = self.cfg.playlists.clone();
+        if let Some(pl) = pls.iter_mut().find(|p| p.name == name) {
+            if !pl.tracks.iter().any(|x| x.id == t.id) {
+                pl.tracks.push(t.clone());
+            }
+        } else {
+            pls.push(config::Playlist {
+                name: name.to_string(),
+                tracks: vec![t.clone()],
+            });
+        }
+        self.cfg.playlists = pls;
+        self.cfg_dirty = true;
+    }
+
+    fn playlist_panel(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.new_pl_name)
+                    .hint_text("Nama playlist baru...")
+                    .desired_width(180.0),
+            );
+            if ui.button("Buat").clicked() {
+                let name = self.new_pl_name.clone();
+                self.save_playlist(&name, Vec::new());
+                self.new_pl_name.clear();
+            }
+        });
+        ui.separator();
+        if self.cfg.playlists.is_empty() {
+            ui.label("Belum ada playlist. Buat satu di atas.");
+            return;
+        }
+        let names: Vec<String> = self.cfg.playlists.iter().map(|p| p.name.clone()).collect();
+        for name in names {
+            let pl = self.cfg.playlists.iter().find(|p| p.name == name).unwrap();
+            ui.strong(&pl.name);
+            if ui.small_button("Hapus").clicked() {
+                self.cfg.playlists.retain(|p| p.name != name);
+                self.cfg_dirty = true;
+                continue;
+            }
+            for t in &pl.tracks {
+                ui.horizontal(|ui| {
+                    if ui.small_button("▶").clicked() {
+                        if let Some(p) = &mut self.player {
+                            p.set_queue(vec![t.clone()]);
+                            p.play();
+                        }
+                    }
+                    ui.label(format!("{} — {}", t.title, t.artist));
+                });
+            }
+            ui.separator();
+        }
+    }
+
     fn queue_panel(&mut self, ui: &mut egui::Ui) {
         let Some(p) = &mut self.player else {
             ui.label("Pemutar tidak tersedia.");
@@ -520,6 +622,12 @@ impl eframe::App for App {
                 {
                     self.show_panel = Panel::Wrapped;
                 }
+                if ui
+                    .selectable_label(self.show_panel == Panel::Playlist, "Playlist")
+                    .clicked()
+                {
+                    self.show_panel = Panel::Playlist;
+                }
             });
             match self.show_panel {
                 Panel::Stats => {
@@ -543,6 +651,10 @@ impl eframe::App for App {
                 }
                 Panel::Wrapped => {
                     self.wrapped_panel(ui);
+                    return;
+                }
+                Panel::Playlist => {
+                    self.playlist_panel(ui);
                     return;
                 }
                 Panel::Catalog => {}
@@ -573,9 +685,11 @@ impl eframe::App for App {
                         }
                         ui.label(label);
                         if ui.small_button("Redio").clicked() {
-                            // placeholder: antrean seed
-                            if let Some(p) = &mut self.player {
-                                p.set_queue(vec![t.clone()]);
+                            self.start_radio(&t);
+                        }
+                        if ui.small_button("＋").clicked() {
+                            if let Some(name) = self.cfg.playlists.first().map(|p| p.name.clone()) {
+                                self.add_to_playlist(&name, &t);
                             }
                         }
                     });

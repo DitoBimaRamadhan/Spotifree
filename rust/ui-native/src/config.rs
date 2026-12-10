@@ -8,6 +8,14 @@ pub struct Config {
     pub shuffle: bool,
     pub repeat: u8, // 0=Off 1=All 2=One
     pub history: Vec<serde_json::Value>,
+    pub playlists: Vec<Playlist>,
+}
+
+/// Playlist pengguna (persist via config file).
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Playlist {
+    pub name: String,
+    pub tracks: Vec<crate::data::Track>,
 }
 
 pub fn path() -> PathBuf {
