@@ -172,6 +172,10 @@ export async function playSong(song, opts = {}) {
   const same = store.current && store.current.id === song.id;
   if (same && audio.src && !audio.paused && !opts.force) return; // already playing
   if (same && opts.togglePause) { toggle(); return; }
+  // Automix: transisi mulus saat pindah ke lagu lain (fade-out dulu bila xfade on)
+  if (!same && store.current && audio.src && store.xfade > 0) {
+    await new Promise((res) => fadeOut(res));
+  }
   store.current = song;
   song.__retries = 0; // hitung ulang percobaan pemulihan per putar
   updateArt();

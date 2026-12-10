@@ -169,6 +169,13 @@ function openCtx(e, song) {
     ['➕ Tambah ke antrian', () => { store.queue.push(song); toast('Ditambah ke antrian'); }],
     ['♡ Simpan ke playlist', () => saveCurrentToPlaylist(song)],
   ];
+  items.push(['📻 Radio dari lagu ini', async () => {
+    try {
+      const next = await window.api.upnext(song.id);
+      const list = [song, ...(next || [])].filter(Boolean).slice(0, 30);
+      if (list.length) { playQueue(list); store.radio = true; toast(`Radio: ${song.title}`); }
+    } catch { toast('Gagal memulai radio'); }
+  }]);
   if (song.artist) items.push(['✦ Buka artis', () => window.runSearch(song.artist, 'artist')]);
   if (song.album) items.push(['💿 Buka album', () => window.runSearch(song.album, 'album')]);
   for (const [label, fn] of items) {
