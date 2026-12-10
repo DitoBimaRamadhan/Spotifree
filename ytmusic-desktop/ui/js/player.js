@@ -6,8 +6,8 @@ export const store = {
   current: null,
   liked: new Set(JSON.parse(localStorage.getItem('liked') || '[]')),
   history: JSON.parse(localStorage.getItem('history') || '[]'),
-  shuffle: false,
-  repeat: 'off',          // off | all | one
+  shuffle: localStorage.getItem('shuffle') === '1',
+  repeat: localStorage.getItem('repeat') || 'off',  // off | all | one
   radio: false,           // radio mode: auto-refill via upnext
   seeking: false,
   muted: false,
@@ -390,6 +390,7 @@ export function bindUI() {
   audio.addEventListener('pause', () => updateMediaSession());
 
   audio.playbackRate = store.rate || 1;
+  audio.loop = store.repeat === 'one';
   setInterval(maybeRecoverStall, 1000);
   setupMediaSession();
 

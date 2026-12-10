@@ -342,6 +342,10 @@ function init() {
   });
 
   try { if (getComputedStyle(canvas).display !== 'none') { remakeBlobs(); requestAnimationFrame(frame); } } catch (e) { console.error('ambient failed', e); }
+  if (!localStorage.getItem('hintShown')) {
+    localStorage.setItem('hintShown', '1');
+    setTimeout(() => toast('Kunci: Spasi putar/berhenti · N/P berikutnya/sebelumnya · S acak · R ulangi · L sukai · H Koleksi · C cari'), 1600);
+  }
   go('home');
   document.querySelector('#view').addEventListener('scroll', () => {}, { passive: true });
   window.addEventListener('error', (e) => {
