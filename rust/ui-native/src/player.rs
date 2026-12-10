@@ -241,6 +241,11 @@ impl Player {
         self.playing
     }
 
+    /// `true` bila sink audio aktif tapi sudah habis (track tuntas) — autoplay.
+    pub fn finished(&self) -> bool {
+        self.playing && self.sink.as_ref().is_some_and(|s| s.empty())
+    }
+
     pub fn set_volume(&mut self, v: f32) {
         self.volume = v;
         if let Some(s) = &self.sink {

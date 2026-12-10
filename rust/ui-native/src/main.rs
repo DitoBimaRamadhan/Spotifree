@@ -1,6 +1,7 @@
 // Spotifree native (Rust/egui) — migrasi paksa UI full Rust.
 // v0.4: reuse crate Rust terverifikasi (util/stats/match) via modul `port`
 //        + view Statistik (tally native) + riwayat sesi.
+mod config;
 mod data;
 mod player;
 mod synth;
@@ -51,6 +52,8 @@ struct App {
     lyrics: String,    // lirik lagu aktif (kosong = belum dimuat)
     lyrics_loading: bool,
     yt: Option<YtClient>, // sidecar Node (youtubei.js); None = gagal spawn
+    cfg: config::Config,
+    cfg_dirty: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,23 +66,54 @@ enum Panel {
 
 impl Default for App {
     fn default() -> Self {
-        Self {
+        let cfg = config::load();
+        let vol = cfg.volume;
+        let mut app = Self {
             player: Player::new(),
             tracks: data::local_tracks(),
             query: String::new(),
             results: Vec::new(),
             searched: false,
-            history: Vec::new(),
+            history: cfg.history.clone(),
             show_panel: Panel::Catalog,
             sleep_remain: 0,
             lyrics: String::new(),
             lyrics_loading: false,
             yt: spawn_sidecar(),
+            cfg,
+            cfg_dirty: false,
+        };
+        if let Some(p) = app.player.as_mut() {
+            p.set_volume(vol);
+            p.shuffle = app.cfg.shuffle;
+            p.repeat = match app.cfg.repeat {
+                1 => player::Repeat::All,
+                2 => player::Repeat::One,
+                _ => player::Repeat::Off,
+            };
         }
+        app
     }
 }
 
 impl App {
+    fn flush_cfg(&mut self) {
+        if !self.cfg_dirty {
+            return;
+        }
+        if let Some(p) = self.player.as_ref() {
+            self.cfg.volume = p.volume;
+            self.cfg.shuffle = p.shuffle;
+            self.cfg.repeat = match p.repeat {
+                player::Repeat::Off => 0,
+                player::Repeat::All => 1,
+                player::Repeat::One => 2,
+            };
+        }
+        config::save(&self.cfg);
+        self.cfg_dirty = false;
+    }
+
     fn do_search(&mut self) {
         let q = self.query.trim().to_string();
         if q.is_empty() {
@@ -114,6 +148,8 @@ impl App {
             }
         }
         self.history.push(track_log(&t));
+        self.cfg.history = self.history.clone();
+        self.cfg_dirty = true;
         self.lyrics.clear();
         self.lyrics_loading = false;
         if let Some(p) = &mut self.player {
@@ -275,6 +311,13 @@ fn urlencode(s: &str) -> String {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.flush_cfg();
+        // autoplay: track habis → lanjut ke berikutnya (ulang-dari-antrean)
+        if let Some(p) = self.player.as_mut() {
+            if p.finished() {
+                p.next();
+            }
+        }
         // sleep timer countdown
         if self.sleep_remain > 0 {
             self.sleep_remain -= 1;
@@ -311,6 +354,7 @@ impl eframe::App for App {
                     if let Some(p) = &mut self.player {
                         p.toggle_shuffle();
                     }
+                    self.cfg_dirty = true;
                 }
                 let repeat_lbl = match self
                     .player
@@ -325,6 +369,7 @@ impl eframe::App for App {
                     if let Some(p) = &mut self.player {
                         p.cycle_repeat();
                     }
+                    self.cfg_dirty = true;
                 }
                 match &playlist {
                     Some(t) => {
@@ -342,6 +387,7 @@ impl eframe::App for App {
                     if let Some(p) = &mut self.player {
                         p.set_volume(vol);
                     }
+                    self.cfg_dirty = true;
                 }
                 let mut rate = self.player.as_ref().map_or(1.0, |p| p.rate);
                 if ui
