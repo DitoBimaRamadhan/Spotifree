@@ -61,6 +61,8 @@ struct App {
     cfg: config::Config,
     cfg_dirty: bool,
     new_pl_name: String,
+    shelves: Vec<(String, Vec<Track>)>,
+    shelves_loading: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -71,6 +73,7 @@ enum Panel {
     Lyrics,
     Wrapped,
     Playlist,
+    Browse,
 }
 
 impl Default for App {
@@ -92,6 +95,8 @@ impl Default for App {
             cfg,
             cfg_dirty: false,
             new_pl_name: String::new(),
+            shelves: Vec::new(),
+            shelves_loading: false,
         };
         if let Some(p) = app.player.as_mut() {
             p.set_volume(vol);
@@ -369,6 +374,43 @@ impl App {
         self.cfg_dirty = true;
     }
 
+    fn browse_panel(&mut self, ui: &mut egui::Ui) {
+        if self.shelves.is_empty() && !self.shelves_loading {
+            self.shelves_loading = true;
+            if let Some(yt) = &mut self.yt {
+                if let Ok(home) = yt.home_shelves() {
+                    self.shelves = home;
+                } else if let Ok(exp) = yt.explore_shelves() {
+                    self.shelves = exp;
+                }
+            }
+            self.shelves_loading = false;
+        }
+        if self.shelves.is_empty() {
+            ui.label(if self.shelves_loading {
+                "Memuat Jelajah…"
+            } else {
+                "Jelajah tidak tersedia (sidecar off / tak ada data)."
+            });
+            return;
+        }
+        let shelves = self.shelves.clone();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for (title, tracks) in &shelves {
+                ui.strong(title);
+                for t in tracks {
+                    ui.horizontal(|ui| {
+                        if ui.small_button("▶").clicked() {
+                            self.play_track(t.clone());
+                        }
+                        ui.label(format!("{} — {}", t.title, t.artist));
+                    });
+                }
+                ui.separator();
+            }
+        });
+    }
+
     fn playlist_panel(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add(
@@ -628,6 +670,12 @@ impl eframe::App for App {
                 {
                     self.show_panel = Panel::Playlist;
                 }
+                if ui
+                    .selectable_label(self.show_panel == Panel::Browse, "Jelajah")
+                    .clicked()
+                {
+                    self.show_panel = Panel::Browse;
+                }
             });
             match self.show_panel {
                 Panel::Stats => {
@@ -655,6 +703,10 @@ impl eframe::App for App {
                 }
                 Panel::Playlist => {
                     self.playlist_panel(ui);
+                    return;
+                }
+                Panel::Browse => {
+                    self.browse_panel(ui);
                     return;
                 }
                 Panel::Catalog => {}

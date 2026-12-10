@@ -107,6 +107,18 @@ impl YtClient {
         self.call("getYTLyrics", serde_json::json!([video_id]))
     }
 
+    /// Shelf beranda (Rilisan Baru, kategori) — daftar shelf berisi lagu.
+    pub fn home_shelves(&mut self) -> Result<Vec<(String, Vec<Track>)>, String> {
+        let r = self.call("getHomeShelves", serde_json::json!([]))?;
+        Ok(shelves_to_tracks(&r))
+    }
+
+    /// Shelf eksplorasi (genre).
+    pub fn explore_shelves(&mut self) -> Result<Vec<(String, Vec<Track>)>, String> {
+        let r = self.call("getExploreShelves", serde_json::json!([]))?;
+        Ok(shelves_to_tracks(&r))
+    }
+
     /// Radio dari videoId sebagai seed — kandidat berikutnya (up-next).
     pub fn up_next(&mut self, video_id: &str) -> Result<Vec<Track>, String> {
         let r = self.call("getUpNext", serde_json::json!([video_id]))?;
@@ -121,6 +133,32 @@ impl Drop for YtClient {
     }
 }
 
+/// Map shelf (title + cards) → (title, tracks).
+fn shelves_to_tracks(v: &serde_json::Value) -> Vec<(String, Vec<Track>)> {
+    let arr = v.as_array().cloned().unwrap_or_default();
+    arr.iter()
+        .filter_map(|s| {
+            let title = s["title"].as_str().unwrap_or("").to_string();
+            let cards = s["cards"].as_array().cloned().unwrap_or_default();
+            let tracks: Vec<Track> = cards
+                .iter()
+                .filter(|c| {
+                    matches!(
+                        c["kind"].as_str(),
+                        Some("song") | Some("video") | Some("playlist") | Some("album")
+                    )
+                })
+                .filter_map(song_to_track)
+                .collect();
+            if tracks.is_empty() {
+                None
+            } else {
+                Some((title, tracks))
+            }
+        })
+        .collect()
+}
+
 fn song_to_track(s: &serde_json::Value) -> Option<Track> {
     let id = s.get("id").and_then(|x| x.as_str())?.to_string();
     let title = s
@@ -131,6 +169,7 @@ fn song_to_track(s: &serde_json::Value) -> Option<Track> {
     let artist = s
         .get("artist")
         .and_then(|x| x.as_str())
+        .or_else(|| s.get("subtitle").and_then(|x| x.as_str()))
         .unwrap_or("")
         .to_string();
     let dur = s.get("duration").and_then(|x| x.as_u64()).unwrap_or(0);
