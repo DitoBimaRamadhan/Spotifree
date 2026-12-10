@@ -30,6 +30,7 @@ export const store = {
   sleepMin: 0,            // active sleep timer minutes (0 = off)
   xfade: Number(localStorage.getItem('xfade') || 0),
   autoplay: localStorage.getItem('autoplay') !== '0',
+  dj: false,               // AI DJ / kurasi berkelanjutan
   loading: false,
 };
 
@@ -362,8 +363,8 @@ async function advance() {
   try {
     let list = store.queue;
     let i = store.index + 1;
-    if (store.smartShuffle && store.shuffle && store.current) {
-      // sisipkan 1 rekomendasi selaras (up-next) sebelum lanjut acak
+    if ((store.dj || (store.smartShuffle && store.shuffle)) && store.current) {
+      // AI DJ / Smart Shuffle: sisipkan 1 rekomendasi selaras (up-next)
       try {
         const seen = new Set(list.map((s) => s.id));
         const nextList = await window.api.upnext(store.current.id);

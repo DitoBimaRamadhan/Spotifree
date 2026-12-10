@@ -111,6 +111,32 @@ async function forYouShelves() {
   return sections;
 }
 
+// Discover Weekly — 30 lagu baru dari artis favorit (dedup vs riwayat).
+async function discoverWeekly() {
+  const counts = new Map();
+  for (const h of store.history) {
+    if (!h || !h.artist) continue;
+    const k = String(h.artist).trim();
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const heard = new Set(store.history.map((h) => h && h.id));
+  const seen = new Set();
+  const songs = [];
+  for (const [artist] of top) {
+    try {
+      const r = await window.api.search(artist, 'song');
+      for (const s of r.songs || []) {
+        if (!s || !s.id || heard.has(s.id) || seen.has(s.id)) continue;
+        seen.add(s.id); songs.push(s);
+        if (songs.length >= 30) break;
+      }
+    } catch {}
+    if (songs.length >= 30) break;
+  }
+  return songs;
+}
+
 // Daily Mix — kelompokkan lagu disukai per artis (parity Spotify).
 async function dailyMixShelves() {
   const liked = [...store.liked].map((id) => store.history.find((h) => h.id === id)).filter(Boolean);
@@ -135,6 +161,22 @@ export function renderHome() {
     view.innerHTML = `<h1 class="page-title">Beranda</h1>` + personal + shelves.map(cardSection).join('');
     bindCards();
     if (recents.length) bindRows(recents);
+    daylistShelves().then((dl) => {
+      if (dl && dl.songs.length) {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<section class="section"><h2 class="section-title">${esc(dl.title)}</h2><div class="rows">${dl.songs.map((x, i) => songRow(x, i, dl.songs)).join('')}</div></section>`;
+        view.insertBefore(sec, view.querySelector('.section') || null);
+        bindRows(dl.songs);
+      }
+    });
+    dailyMixShelves().then((mixes) => {
+      for (const m of mixes) {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<section class="section"><h2 class="section-title">Daily Mix: ${esc(m.artist)}</h2><div class="rows">${m.songs.map((x, i) => songRow(x, i, m.songs)).join('')}</div></section>`;
+        view.appendChild(sec);
+        bindRows(m.songs);
+      }
+    });
     forYouShelves().then((sections) => {
       for (const s of sections) {
         const sec = document.createElement('div');
