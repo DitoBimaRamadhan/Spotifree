@@ -106,6 +106,20 @@ export function cycleAutoplay() {
   updateAutoplayUI();
 }
 
+function updateVol() {
+  store.lastVol = Math.max(0, Math.min(100, store.lastVol | 0));
+  audio.volume = store.lastVol / 100;
+  audio.muted = store.lastVol === 0;
+  store.muted = audio.muted;
+  localStorage.setItem('vol', String(store.lastVol));
+  const v = document.getElementById('vol');
+  if (v) v.value = store.lastVol;
+  const ic = document.getElementById('volIcon');
+  if (ic) ic.classList.toggle('on', store.muted);
+  const fill = document.getElementById('vol');
+  if (fill) fill.style.background = `linear-gradient(90deg, var(--accent) ${store.lastVol}%, #4d4d4d ${store.lastVol}%)`;
+}
+
 const audio = document.getElementById('audio');
 const playBtn = document.getElementById('playBtn');
 const seekEl = document.getElementById('seek');
@@ -489,6 +503,17 @@ export function bindUI() {
     else if (e.key === 's' || e.key === 'S') toggleShuffle();
     else if (e.key === 'r' || e.key === 'R') cycleRepeat();
     else if (e.key === 'l' || e.key === 'L') toggleLike();
+    else if (e.key === 'm' || e.key === 'M') { toggleMute(); }
+    else if (e.key === 'ArrowUp' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      store.lastVol = Math.min(100, store.lastVol + 5);
+      updateVol();
+    }
+    else if (e.key === 'ArrowDown' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      store.lastVol = Math.max(0, store.lastVol - 5);
+      updateVol();
+    }
   });
 
   updateArt();
