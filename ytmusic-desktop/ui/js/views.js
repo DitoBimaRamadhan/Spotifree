@@ -354,6 +354,18 @@ export function renderLibrary() {
     render();
   }));
   sel.addEventListener('change', render);
+  body.addEventListener('click', (e) => {
+    if (e.target.closest('#playLiked')) {
+      const q2 = q.value.trim().toLowerCase();
+      let all = likedSongs.filter((s) => !q2
+        || (s.title || '').toLowerCase().includes(q2)
+        || (s.artist || '').toLowerCase().includes(q2)
+        || (s.album || '').toLowerCase().includes(q2));
+      if (sel.value === 'title') all.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      else if (sel.value === 'artist') all.sort((a, b) => (a.artist || '').localeCompare(b.artist || ''));
+      if (all.length) { playQueue(all); toast(`Memutar ${all.length} lagu disukai`); }
+    }
+  });
   view.querySelector('#newPlBtn').addEventListener('click', () => {
     const n = prompt('Nama playlist baru:', '');
     if (n && n.trim()) { createPlaylist(n.trim()); renderLibrary(); }

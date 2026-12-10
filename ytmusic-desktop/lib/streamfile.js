@@ -27,6 +27,8 @@ function serveFromFile(res, filePath, rangeHeader) {
     if (m) {
       from = m[1] ? Number(m[1]) : 0;
       to = m[2] ? Number(m[2]) : size - 1;
+      if (!Number.isFinite(from) || from < 0) from = 0;
+      if (!Number.isFinite(to) || to < from) to = size - 1;
       to = Math.min(to, size - 1);
       status = from > 0 || to < size - 1 ? 206 : 200;
       if (from >= size) { res.writeHead(416); res.end(); return true; }

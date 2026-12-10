@@ -224,6 +224,8 @@ function startRelay() {
           const rm = /bytes=(\d+)-(\d*)/.exec(range);
           let from = rm ? Number(rm[1]) : 0;
           let to = rm && rm[2] ? Number(rm[2]) : buf.length - 1;
+          if (!Number.isFinite(from) || from < 0) from = 0;
+          if (!Number.isFinite(to) || to < from) to = buf.length - 1;
           to = Math.min(to, buf.length - 1);
           if (from >= buf.length) { res.writeHead(416); return res.end(); }
           const slice = buf.subarray(from, to + 1);

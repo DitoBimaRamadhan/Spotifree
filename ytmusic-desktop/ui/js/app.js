@@ -208,10 +208,11 @@ function openNowPlaying() {
   const audio = document.getElementById('audio');
   const seek = ov.querySelector('#npSeek'), cur = ov.querySelector('#npCur'), dur = ov.querySelector('#npDur'), playBtn = ov.querySelector('#npPlay');
   const sh = ov.querySelector('#npShuffle'), rep = ov.querySelector('#npRepeat');
+  let npSeeking = false;
   const tick = () => {
     const d = audio.duration || 0, t = audio.currentTime || 0;
     cur.textContent = fmt(t); dur.textContent = fmt(d);
-    if (d) seek.value = (t / d) * 100;
+    if (d && !npSeeking) seek.value = (t / d) * 100;
     playBtn.classList.toggle('playing', !audio.paused);
     sh.classList.toggle('on', store.shuffle);
     rep.classList.toggle('on', store.repeat !== 'off');
@@ -226,7 +227,18 @@ function openNowPlaying() {
   ov.querySelector('#npPlay').addEventListener('click', toggle);
   sh.addEventListener('click', () => { toggleShuffle(); tick(); });
   rep.addEventListener('click', () => { cycleRepeat(); tick(); });
-  seek.addEventListener('change', () => { const d = audio.duration || 0; if (d) audio.currentTime = (seek.value / 100) * d; });
+  seek.addEventListener('pointerdown', () => { npSeeking = true; });
+  seek.addEventListener('input', () => {
+    const d = audio.duration || 0;
+    cur.textContent = fmt((seek.value / 100) * d);
+  });
+  seek.addEventListener('change', () => {
+    const d = audio.duration || 0;
+    if (d) audio.currentTime = (seek.value / 100) * d;
+    npSeeking = false;
+    tick();
+  });
+  seek.addEventListener('pointerup', () => { npSeeking = false; setTimeout(tick, 50); });
 }
 const pbArtEl = document.getElementById('pbArt');
 if (pbArtEl) pbArtEl.addEventListener('click', openNowPlaying);

@@ -29,6 +29,7 @@ export function pushHistory(s) {
 
 // --- volume ramps / crossfade (fade in/out) ---
 let volRamp = null;
+let isAdvancing = false;
 function stopVolRamp() { if (volRamp) { clearInterval(volRamp.timer); volRamp = null; } }
 function targetVol() { return store.muted ? 0 : store.lastVol / 100; }
 function setVol(v) { audio.volume = Math.max(0, Math.min(1, v)); }
