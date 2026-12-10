@@ -126,10 +126,29 @@ ipcMain.handle('download', async (_e, song) => {
 ipcMain.handle('versions', () => ({ electron: process.versions.electron, node: process.versions.node }));
 ipcMain.handle('offline', () => getOfflineTracks());
 
+// Persist ukuran & posisi jendela (parity: ingat layout antar sesi).
+function loadWindowState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(path.join(userData, 'window.json'), 'utf8'));
+    if (s && Number.isFinite(s.width) && Number.isFinite(s.height)) return s;
+  } catch {}
+  return null;
+}
+function saveWindowState(win) {
+  try {
+    if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    const b = win.getBounds();
+    fs.writeFileSync(path.join(userData, 'window.json'), JSON.stringify({ width: b.width, height: b.height, x: b.x, y: b.y }));
+  } catch {}
+}
+
 function createWindow() {
+  const s = loadWindowState();
   const win = new BrowserWindow({
-    width: 1280,
-    height: 600,
+    width: s ? s.width : 1280,
+    height: s ? s.height : 600,
+    x: s && Number.isFinite(s.x) ? s.x : undefined,
+    y: s && Number.isFinite(s.y) ? s.y : undefined,
     minWidth: 900,
     minHeight: 500,
     title: 'Spotifree',
@@ -141,8 +160,10 @@ function createWindow() {
       sandbox: true,
     },
   });
+  win.on('close', () => { try { saveWindowState(win); } catch {} });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  return win;
 }
 
 // Local HTTP relay for audio. Chromium's FFmpeg demuxer rejects custom
