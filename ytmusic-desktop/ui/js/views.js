@@ -114,6 +114,7 @@ export function renderHome() {
 }
 
 export function openCollection(kind, id) {
+  window.__navPush?.(kind + ':' + id, () => openCollection(kind, id));
   view.innerHTML = '<div class="boot">Memuat…</div>';
   const fn = kind === 'album' ? window.api.album : window.api.playlist;
   fn(id).then((c) => {
@@ -128,6 +129,7 @@ export function openCollection(kind, id) {
 }
 
 export function openArtist(id) {
+  window.__navPush?.(id, () => openArtist(id));
   view.innerHTML = '<div class="boot">Memuat…</div>';
   window.api.artist(id).then((a) => {
     const followed = loadFollowedArtists();
@@ -510,6 +512,12 @@ export function renderSearch() {
 let lastQuery = '';
 let searchToken = 0;
 let suggestOutside = null;
+function loadSearchHistory() { try { return JSON.parse(localStorage.getItem('searchHist') || '[]'); } catch { return []; } }
+function saveSearchHistory(q) {
+  const h = loadSearchHistory().filter((x) => String(x).toLowerCase() !== String(q).toLowerCase());
+  h.unshift(q);
+  localStorage.setItem('searchHist', JSON.stringify(h.slice(0, 8)));
+}
 async function runSearch(query, kind) {
   lastQuery = query;
   const token = ++searchToken;

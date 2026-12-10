@@ -27,6 +27,17 @@
 
 .icon-btn.on { color: var(--accent, #1db954); }
 
+.tb-back {
+  background: none;
+  border: 0;
+  color: var(--muted, #b3b3b3);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 2px 10px 2px 0;
+  visibility: hidden;
+}
+.tb-back.active { visibility: visible; color: var(--fg, #fff); }
+
 .qrow[draggable="true"] { cursor: grab; }
 .qrow[draggable="true"]:active { cursor: grabbing; }
 .qrow.dragging { opacity: .45; border: 1px dashed var(--muted, #6a6a6a); }
