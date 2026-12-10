@@ -130,9 +130,14 @@ export function openCollection(kind, id) {
 export function openArtist(id) {
   view.innerHTML = '<div class="boot">Memuat…</div>';
   window.api.artist(id).then((a) => {
+    const followed = loadFollowedArtists();
+    const isFollowed = followed.some((x) => String(x.id) === String(id));
     const hero = `<div class="hero">${a.thumb ? `<img class="round" src="${esc(a.thumb)}" alt="">` : '<div style="width:180px;height:180px;border-radius:50%" class="card-img"></div>'}
       <div><h1>${esc(a.name)}</h1><div class="sub">Artis</div></div>
-      <button class="tab radio-btn" style="background:var(--accent);color:#000;font-weight:700;align-self:center">▶ Mulai Radio</button></div>`;
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="tab save-btn" id="followArtist">${isFollowed ? '✓ Diikuti' : '＋ Ikuti'}</button>
+        <button class="tab radio-btn" style="background:var(--accent);color:#000;font-weight:700">▶ Mulai Radio</button>
+      </div></div>`;
     let html = hero;
     if (a.songs && a.songs.length) html += `<section class="section"><h2 class="section-title">Lagu populer</h2><div class="rows">${a.songs.map((s, i) => songRow(s, i, a.songs)).join('')}</div></section>`;
     html += (a.shelves || []).map(cardSection).join('');
@@ -141,11 +146,23 @@ export function openArtist(id) {
     bindCards();
     const rb = view.querySelector('.radio-btn');
     if (rb) rb.addEventListener('click', () => { if (a.songs && a.songs.length) startRadio(a.songs); });
+    const fb = view.querySelector('#followArtist');
+    fb.addEventListener('click', () => {
+      const list = loadFollowedArtists();
+      const idx = list.findIndex((x) => String(x.id) === String(id));
+      if (idx >= 0) { list.splice(idx, 1); fb.textContent = '＋ Ikuti'; toast('Berhenti mengikuti'); }
+      else { list.unshift({ id, kind: 'artist', title: a.name, subtitle: 'Artis', thumb: a.thumb }); fb.textContent = '✓ Diikuti'; toast('Mengikuti artis'); }
+      saveFollowedArtists(list);
+    });
   }).catch((e) => { view.innerHTML = `<div class="boot">Gagal memuat: ${esc(String(e?.message || e).slice(0, 100))}</div>`; });
 }
 
 function loadPlaylists() { try { return JSON.parse(localStorage.getItem('playlists') || '[]'); } catch { return []; } }
 function savePlaylists(p) { localStorage.setItem('playlists', JSON.stringify(p.slice(0, 40))); }
+function loadSavedAlbums() { try { return JSON.parse(localStorage.getItem('savedAlbums') || '[]'); } catch { return []; } }
+function saveSavedAlbums(a) { localStorage.setItem('savedAlbums', JSON.stringify(a.slice(0, 100))); }
+function loadFollowedArtists() { try { return JSON.parse(localStorage.getItem('followedArtists') || '[]'); } catch { return []; } }
+function saveFollowedArtists(a) { localStorage.setItem('followedArtists', JSON.stringify(a.slice(0, 100))); }
 function plCard(c) {
   return `<div class="card pl-card" data-pl="${c.id}">
     ${c.cover ? `<img class="card-img" src="${esc(c.cover)}" alt="" loading="lazy">` : '<div class="card-img"></div>'}
@@ -262,8 +279,8 @@ function cardFromLike(c) {
 export function renderLibrary() {
   const pls = loadPlaylists();
   const likedSongs = buildLiked();
-  const artists = buildArtists(likedSongs);
-  const albums = buildAlbums(likedSongs);
+  const artists = buildArtists(likedSongs).concat(loadFollowedArtists());
+  const albums = buildAlbums(likedSongs).concat(loadSavedAlbums());
   view.innerHTML = `
     <div class="libhead">
       <h1 class="page-title">Koleksi</h1>
