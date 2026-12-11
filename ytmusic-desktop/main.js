@@ -96,6 +96,11 @@ ipcMain.handle('stream', async (_e, videoId, opts) => {
     if (relayPort === 0) {
       return { ok: false, error: 'audio relay tidak siap' };
     }
+    // Offline-first: bila file penuh sudah terunduh, layani langsung tanpa jaringan.
+    const localFp = ffServer.peekFile ? ffServer.peekFile(videoId) : null;
+    if (localFp && fs.existsSync(localFp)) {
+      return { ok: true, url: `http://127.0.0.1:${relayPort}/f/${videoId}`, local: true };
+    }
     let entry = streamUrlCache.get(videoId);
     if (opts?.force) { streamUrlCache.delete(videoId); entry = null; }
     else if (entry && Date.now() - entry.at > STREAM_TTL) { streamUrlCache.delete(videoId); entry = null; }

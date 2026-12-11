@@ -113,8 +113,12 @@ function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 3 }) {
     if (!file || !fs.existsSync(file)) return false;
     return serveFromFile(res, file, rangeHeader);
   }
+  function peekFile(videoId) {
+    const f = known.get(videoId);
+    return f && fs.existsSync(f) ? f : null;
+  }
 
-  return { ensureFile, serve };
+  return { ensureFile, serve, peekFile };
 }
 
 module.exports = { createStreamFileServer, serveFromFile };
