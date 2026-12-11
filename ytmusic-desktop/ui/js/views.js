@@ -1,5 +1,6 @@
 // views.js — rendering for home / search / library / collections / artists.
 import { store, playSong, playQueue, playAt, fmt, startRadio } from './player.js';
+import { isOnline, buildLocalSongs, searchLocal, localHomeShelves, catalogInfo } from './offline.js';
 
 const view = document.getElementById('view');
 const cardKind = (c) => c.kind;
@@ -165,6 +166,21 @@ async function dailyMixShelves() {
 
 export function renderHome() {
   view.innerHTML = '<div class="boot">Memuat Beranda…</div>';
+
+  const songs = buildLocalSongs(store);
+  const renderOfflineHome = () => {
+    const shelves = localHomeShelves(store, songs);
+    const info = catalogInfo(store, songs);
+    const html = `<h1 class="page-title">Beranda (Offline)</h1>
+      <div class="sub" style="margin:0 0 12px;padding-left:2px">Mode offline · ${info.tracks} lagu · ${info.artists} artis</div>`
+      + shelves.map((sh) => `<section class="section"><h2 class="section-title">${esc(sh.title)}</h2><div class="rows">${sh.songs.map((s, i) => songRow(s, i, sh.songs)).join('')}</div></section>`).join('')
+      + (shelves.length ? '' : '<div class="boot">Katalog lokal kosong. Putar/unduh lagu saat online untuk mengisi.</div>');
+    view.innerHTML = html;
+    for (const sh of shelves) bindRows(sh.songs);
+  };
+
+  if (!isOnline()) return renderOfflineHome();
+
   window.api.home().then((shelves) => {
     const recents = homeRecents();
     const personal = recents.length
@@ -205,7 +221,17 @@ export function renderHome() {
         bindRows(songs);
       }
     });
-  }).catch((e) => { view.innerHTML = `<div class="boot">Gagal memuat: ${esc(String(e?.message || e).slice(0, 100))}</div>`; });
+  }).catch(() => {
+    // Offline / gagal jaringan → fallback katalog lokal.
+    const shelves = localHomeShelves(store);
+    const info = catalogInfo(store);
+    const html = `<h1 class="page-title">Beranda (Offline)</h1>
+      <div class="sub" style="margin:0 0 12px;padding-left:2px">Mode offline · ${info.tracks} lagu · ${info.artists} artis</div>`
+      + shelves.map((sh) => `<section class="section"><h2 class="section-title">${esc(sh.title)}</h2><div class="rows">${sh.songs.map((s, i) => songRow(s, i, sh.songs)).join('')}</div></section>`).join('')
+      + (shelves.length ? '' : '<div class="boot">Katalog lokal kosong. Putar/unduh lagu saat online untuk mengisi.</div>');
+    view.innerHTML = html;
+    for (const sh of shelves) bindRows(sh.songs);
+  });
 }
 
 export function openCollection(kind, id) {
@@ -722,6 +748,16 @@ function saveSearchHistory(q) {
 async function runSearch(query, kind) {
   lastQuery = query;
   const token = ++searchToken;
+  if (!isOnline()) {
+    // Offline: cari di katalog lokal.
+    const body = document.querySelector('#searchBody');
+    if (!body) return;
+    const local = searchLocal(query, buildLocalSongs(store));
+    body.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — hasil dari katalog lokal</div>`
+      + (local.length ? `<div class="rows">${local.map((s, i) => songRow(s, i, local)).join('')}</div>` : '<div class="boot">Tidak ditemukan di katalog lokal.</div>');
+    bindRows(local);
+    return;
+  }
   const body = document.querySelector('#searchBody');
   const tabs = ['all', 'song', 'album', 'artist'];
   body.innerHTML = `<div class="tabs">${tabs.map((t) => `<button class="tab${t === kind ? ' active' : ''}" data-k="${t}">${t === 'all' ? 'Semua' : t === 'song' ? 'Lagu' : t === 'album' ? 'Album' : 'Artis'}</button>`).join('')}</div><div class="boot">Mencari…</div>`;

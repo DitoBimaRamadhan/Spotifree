@@ -179,7 +179,10 @@ function setLoading(on) {
 }
 
 export async function loadStream(song, opts = {}) {
-  if (song.url && (song.url.startsWith('spotdl://') || song.url.startsWith('http://127.0.0.1:'))) return song.url;
+  // URL lokal (unduhan/berkas/relay) bisa diputar penuh offline.
+  if (song.url && (song.url.startsWith('spotdl://') || song.url.startsWith('http://127.0.0.1:') || song.url.startsWith('file://'))) return song.url;
+  // Offline & tak ada sumber lokal → gagal cepat, bukan coba jaringan.
+  if (navigator.onLine === false) throw new Error('Offline: lagu ini belum diunduh');
   const r = await window.api.stream(song.id, opts);
   if (!r || !r.ok) throw new Error((r && r.error) || 'stream tidak tersedia');
   return r.url;

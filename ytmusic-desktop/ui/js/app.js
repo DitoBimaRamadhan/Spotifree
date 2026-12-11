@@ -392,5 +392,7 @@ function init() {
       v.innerHTML = `<div class="boot">Error: ${esc(String(e.message || e).slice(0, 120))}</div>`;
     }
   });
+  window.addEventListener('online', () => { toast('Koneksi pulih — online'); });
+  window.addEventListener('offline', () => { toast('Offline — pakai katalog lokal'); });
 }
 init();
