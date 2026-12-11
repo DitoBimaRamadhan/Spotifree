@@ -49,7 +49,7 @@ function serveFromFile(res, filePath, rangeHeader) {
   return true;
 }
 
-function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 3 }) {
+function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 40 }) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const known = new Map(); // videoId -> path
   const order = [];
@@ -117,8 +117,11 @@ function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 3 }) {
     const f = known.get(videoId);
     return f && fs.existsSync(f) ? f : null;
   }
+  function list() {
+    return [...known.entries()].filter(([, f]) => f && fs.existsSync(f)).map(([id]) => id);
+  }
 
-  return { ensureFile, serve, peekFile };
+  return { ensureFile, serve, peekFile, list };
 }
 
 module.exports = { createStreamFileServer, serveFromFile };

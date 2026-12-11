@@ -21,5 +21,6 @@ contextBridge.exposeInMainWorld('api', {
   downloads: () => ipcRenderer.invoke('downloads'),
   versions: () => ipcRenderer.invoke('versions'),
   offline: () => ipcRenderer.invoke('offline'),
+  offlineReady: () => ipcRenderer.invoke('offlineReady'),
   pickLocalFiles: () => ipcRenderer.invoke('pickLocalFiles'),
 });

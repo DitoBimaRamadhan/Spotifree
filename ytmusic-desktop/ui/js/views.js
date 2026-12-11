@@ -595,12 +595,12 @@ function openImportModal() {
   };
 }
 
-function dlRow(e, i, list) {
+function dlRow(e, i, list, ready) {
   return `<div class="row" data-i="${i}" title="${esc(e.title)}">
     <span class="idx">${i + 1}</span><span class="row-play" aria-hidden="true"></span>
     ${e.thumb ? `<img class="cov" src="${esc(e.thumb)}" alt="" loading="lazy">` : '<div class="cov"></div>'}
     <div class="t"><div class="tt">${esc(e.title)}</div><div class="ta">${esc(e.artist || '')}</div></div>
-    <div class="al">Tersimpan</div>
+    <div class="al">${ready ? '⬇ Siap offline' : 'Tersimpan'}</div>
     <div class="du">${durLabel(e.duration)}</div>
   </div>`;
 }
@@ -611,9 +611,10 @@ function onDownloadsChanged() {
   const body = document.querySelector('#dlBody');
   if (!body) return;
   body.innerHTML = '<div class="boot">Memuat…</div>';
-  window.api.downloads().then((list) => {
+  Promise.all([window.api.downloads(), (window.api.offlineReady ? window.api.offlineReady() : Promise.resolve([]))]).then(([list, readyIds]) => {
+    const ready = new Set(readyIds || []);
     body.innerHTML = list.length
-      ? `<div class="rows">${list.map((e, i) => dlRow(e, i, list)).join('')}</div>`
+      ? `<div class="rows">${list.map((e, i) => dlRow(e, i, list, ready.has(e.id))).join('')}</div>`
       : '<div class="boot">Belum ada unduhan. Klik ikon ⬇ di playerbar untuk menyimpan lagu yang sedang diputar.</div>';
     body.querySelectorAll('.row').forEach((el) => el.addEventListener('click', () => {
       const e = list[Number(el.dataset.i)];

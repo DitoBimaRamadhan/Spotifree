@@ -108,7 +108,7 @@ ipcMain.handle('stream', async (_e, videoId, opts) => {
       entry = { ...(await yt.getAudio(videoId)), at: Date.now() };
       addStreamUrl(videoId, entry);
     }
-    // siapkan cadangan file penuh di latar (tidak memblokir IPC).
+    // siapkan cadangan file penuh di latar (tidak memblokir IPC) → otomatis tersedia offline.
     resolveStreamFile(videoId).catch(() => {});
     return { ok: true, ...entry, url: `http://127.0.0.1:${relayPort}/f/${videoId}` };
   } catch (e) {
@@ -130,6 +130,7 @@ ipcMain.handle('download', async (_e, song) => {
 });
 ipcMain.handle('versions', () => ({ electron: process.versions.electron, node: process.versions.node }));
 ipcMain.handle('offline', () => getOfflineTracks());
+ipcMain.handle('offlineReady', () => (ffServer.list ? ffServer.list() : []));
 
 // Persist ukuran & posisi jendela (parity: ingat layout antar sesi).
 function loadWindowState() {
