@@ -257,9 +257,7 @@ function renderQueue() {
   const body = document.getElementById('queueBody');
   const list = store.queue;
   if (!list.length) {
-    body.innerHTML = `<div class="q-toolbar"><span class="q-count">0 lagu</span><button class="q-btn" id="qSave">＋ Simpan ke playlist</button></div><div class="lp-line">Antrian kosong.</div>`;
-    const save = body.querySelector('#qSave');
-    if (save) save.addEventListener('click', saveCurrentToPlaylist);
+    body.innerHTML = `<div class="q-toolbar"><span class="q-count">0 lagu</span></div><div class="lp-line">Antrian kosong.</div>`;
     return;
   }
   body.innerHTML = `<div class="q-toolbar"><span class="q-count">${list.length} lagu</span><button class="q-btn" id="qClear">Kosongkan</button><button class="q-btn" id="qSave">＋ Simpan</button></div>` +
@@ -327,13 +325,7 @@ qBody.addEventListener('drop', (e) => {
   if (!row || dragFrom < 0) return;
   e.preventDefault();
   const to = Number(row.dataset.i);
-  if (to !== dragFrom) {
-    const [it] = store.queue.splice(dragFrom, 1);
-    store.queue.splice(to, 0, it);
-    if (store.index === dragFrom) store.index = to;
-    else if (dragFrom < store.index && to >= store.index) store.index--;
-    else if (dragFrom > store.index && to <= store.index) store.index++;
-  }
+  if (to !== dragFrom) moveQueue(dragFrom, to); // sudah persistQueue internal
   dragFrom = -1;
   renderQueue();
 });

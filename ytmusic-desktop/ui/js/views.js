@@ -209,10 +209,10 @@ export function renderHome() {
 }
 
 export function openCollection(kind, id) {
-  window.__navPush?.(kind + ':' + id, () => openCollection(kind, id));
   view.innerHTML = '<div class="boot">Memuat…</div>';
   const fn = kind === 'album' ? window.api.album : window.api.playlist;
   fn(id).then((c) => {
+    window.__navPush?.(kind + ':' + id, () => openCollection(kind, id));
     const hero = `<div class="hero">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : '<div style="width:180px;height:180px" class="card-img"></div>'}
       <div><h1>${esc(c.title)}</h1><div class="sub">${esc(c.subtitle || '')}</div><div class="sub">${c.songs.length} lagu</div></div>
       <button class="tab radio-btn" style="background:var(--accent);color:#000;font-weight:700;align-self:center">▶ Mulai Radio</button></div>`;
@@ -224,9 +224,9 @@ export function openCollection(kind, id) {
 }
 
 export function openArtist(id) {
-  window.__navPush?.(id, () => openArtist(id));
   view.innerHTML = '<div class="boot">Memuat…</div>';
   window.api.artist(id).then((a) => {
+    window.__navPush?.(id, () => openArtist(id));
     const followed = loadFollowedArtists();
     const isFollowed = followed.some((x) => String(x.id) === String(id));
     const hero = `<div class="hero">${a.thumb ? `<img class="round" src="${esc(a.thumb)}" alt="">` : '<div style="width:180px;height:180px;border-radius:50%" class="card-img"></div>'}
