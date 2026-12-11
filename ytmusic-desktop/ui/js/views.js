@@ -138,7 +138,7 @@ async function discoverWeekly() {
     try {
       const r = await window.api.search(artist, 'song');
       for (const s of r.songs || []) {
-        if (!s || !s.id || heard.has(s.id) || seen.has(s.id)) continue;
+        if (!s || !s.id || heard.has(s.id) || seen.has(s.id) || blocked.has(s.id)) continue;
         seen.add(s.id); songs.push(s);
         if (songs.length >= 30) break;
       }
@@ -195,6 +195,14 @@ export function renderHome() {
         sec.innerHTML = `<section class="section"><h2 class="section-title">Karena kamu dengar ${esc(s.artist)}</h2><div class="rows">${s.songs.map((x, i) => songRow(x, i, s.songs)).join('')}</div></section>`;
         view.appendChild(sec);
         bindRows(s.songs);
+      }
+    });
+    discoverWeekly().then((songs) => {
+      if (songs.length) {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<section class="section"><h2 class="section-title">Discover Weekly</h2><div class="rows">${songs.map((x, i) => songRow(x, i, songs)).join('')}</div></section>`;
+        view.appendChild(sec);
+        bindRows(songs);
       }
     });
   }).catch((e) => { view.innerHTML = `<div class="boot">Gagal memuat: ${esc(String(e?.message || e).slice(0, 100))}</div>`; });

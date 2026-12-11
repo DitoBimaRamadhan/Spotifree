@@ -21,6 +21,7 @@ export const store = {
   liked: new Set(JSON.parse(localStorage.getItem('liked') || '[]')),
   history: JSON.parse(localStorage.getItem('history') || '[]'),
   shuffle: localStorage.getItem('shuffle') === '1',
+  smartShuffle: localStorage.getItem('smartShuffle') === '1',
   repeat: localStorage.getItem('repeat') || 'off',  // off | all | one
   radio: false,           // radio mode: auto-refill via upnext
   seeking: false,
@@ -105,6 +106,22 @@ export function cycleAutoplay() {
   store.autoplay = !store.autoplay;
   localStorage.setItem('autoplay', store.autoplay ? '1' : '0');
   updateAutoplayUI();
+}
+
+// --- AI DJ / mode kurasi berkelanjutan ---
+function updateDjUI() {
+  const b = document.getElementById('djBtn');
+  if (b) b.classList.toggle('on', store.dj);
+}
+export function toggleDj() {
+  store.dj = !store.dj;
+  updateDjUI();
+  if (store.dj) {
+    store.autoplay = true; updateAutoplayUI();
+    store.smartShuffle = true; updateSmartShuffleUI();
+    localStorage.setItem('smartShuffle', '1');
+    if (store.current) toast('AI DJ: mengkurasi dari "' + store.current.title + '"');
+  }
 }
 
 // --- Smart Shuffle: sisipkan rekomendasi selaras di tengah acak ---
@@ -229,6 +246,7 @@ export function moveQueue(from, to) {
   if (store.index === from) store.index = to;
   else if (from < store.index && to >= store.index) store.index--;
   else if (from > store.index && to <= store.index) store.index++;
+  persistQueue();
 }
 export function removeFromQueue(i) {
   if (i < 0 || i >= store.queue.length) return;
@@ -463,6 +481,12 @@ export function bindUI() {
   const autoBtn = document.getElementById('autoBtn');
   if (autoBtn) autoBtn.addEventListener('click', cycleAutoplay);
   updateAutoplayUI();
+  const ssBtn = document.getElementById('ssBtn');
+  if (ssBtn) ssBtn.addEventListener('click', cycleSmartShuffle);
+  updateSmartShuffleUI();
+  const djBtn = document.getElementById('djBtn');
+  if (djBtn) djBtn.addEventListener('click', toggleDj);
+  updateDjUI();
   document.getElementById('nextBtn').addEventListener('click', next);
   document.getElementById('prevBtn').addEventListener('click', prev);
   document.getElementById('shuffleBtn').addEventListener('click', toggleShuffle);
