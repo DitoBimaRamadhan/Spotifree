@@ -146,10 +146,11 @@ function createClient(cacheDir) {
         const total = totalM ? Number(totalM[1]) : null;
         if (total && total > 16) {
           const t0 = total - 2;
+          const tctrl = new AbortController();
           try {
-            const tail = await withTimeout(fetch(url, { headers: { Range: `bytes=${t0}-${t0 + 1}` } }), 6000, 'tail probe');
+            const tail = await withTimeout(fetch(url, { headers: { Range: `bytes=${t0}-${t0 + 1}` }, signal: tctrl.signal }), 6000, 'tail probe');
             if (tail.ok) return entry; // URL full-capable → pakai ini
-          } catch { /* lanjut klien berikut */ }
+          } catch { tctrl.abort(); /* lanjut klien berikut */ }
         }
       } catch (e) { errors.push(`${client}: ${String(e?.message || e).slice(0, 120)}`); }
     }

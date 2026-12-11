@@ -37,7 +37,10 @@ try {
 async function matchTrack(want, searchFn) {
   const q = `${want.title.replace(/\s*[([].*?[)\]]/g, '')} ${want.artists[0] ?? ''}`.trim();
   let songs = [];
-  try { songs = await searchFn(q); } catch { try { songs = await searchFn(q); } catch { return null; } }
+  try { songs = await searchFn(q); } catch {
+    await new Promise((r) => setTimeout(r, 400)); // jeda sesaat sebelum retry
+    try { songs = await searchFn(q); } catch { return null; }
+  }
   let best = null, bestScore = -1;
   for (const s of songs.slice(0, 8)) {
     const sc = score(want, s);

@@ -225,13 +225,10 @@ function startRelay() {
       const videoId = decodeURIComponent(m[1]);
 
       // Cadangan full-durasi: jika file yt-dlp tersedia (atau dapat dibuat dalam
-      // batas waktu), layani byte-range dari file — jamin lagu tuntas.
+      // File yt-dlp dibuat di latar oleh IPC 'stream'; di sini JANGAN menunggu —
+      // menunggu di jalur range membuat playback tertunda. Pakai bila sudah ada.
       try {
-        const fp = await Promise.race([
-          resolveStreamFile(videoId),
-          new Promise((r) => setTimeout(() => r(null), 20000)),
-        ]);
-        if (fp && fs.existsSync(fp) && ffServer.serve(res, videoId, req.headers['range'])) return;
+        if (ffServer.serve(res, videoId, req.headers['range'])) return;
       } catch {}
 
       const entry = streamUrlCache.get(videoId);
