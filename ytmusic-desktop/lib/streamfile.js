@@ -60,11 +60,16 @@ function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 3 }) {
   }
 
   function pin(videoId, p) {
-    if (known.has(videoId)) { order.splice(order.indexOf(videoId), 1); }
+    const at = order.indexOf(videoId);
+    if (known.has(videoId) && at >= 0) order.splice(at, 1);
     else if (order.length >= maxFiles) {
       const oldest = order.shift();
       const op = known.get(oldest);
-      if (op) { known.delete(oldest); fs.rmSync(op, { force: true }); }
+      if (op) {
+        known.delete(oldest);
+        // File mungkin masih dibaca (Windows: EBUSY) — jangan sampai menggagalkan pin.
+        try { fs.rmSync(op, { force: true }); } catch {}
+      }
     }
     known.set(videoId, p);
     order.push(videoId);
@@ -88,11 +93,14 @@ function createStreamFileServer({ getYtDlp, cacheDir, maxFiles = 3 }) {
         else resolve();
       });
     });
+    // Abaikan berkas sementara yt-dlp (.part/.ytdl/.temp) — hanya ambil hasil final.
+    const base = path.basename(outBase) + '.';
+    const BAD_EXT = /\.(part|ytdl|temp|tmp)$/i;
     let file = null;
     for (const name of fs.readdirSync(cacheDir)) {
-      if (name.startsWith(path.basename(outBase) + '.') && fs.statSync(path.join(cacheDir, name)).isFile()) {
-        file = path.join(cacheDir, name); break;
-      }
+      if (!name.startsWith(base) || BAD_EXT.test(name)) continue;
+      const fp = path.join(cacheDir, name);
+      if (fs.statSync(fp).isFile()) { file = fp; break; }
     }
     if (!file || !fs.existsSync(file)) return null;
     pin(videoId, file);

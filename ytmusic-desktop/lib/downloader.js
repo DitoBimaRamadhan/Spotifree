@@ -6,6 +6,8 @@
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream/promises');
+const { Readable } = require('stream');
 
 const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
 
@@ -68,18 +70,18 @@ function createDownloader({ baseDir, getStream }) {
       const args = ['-f', 'bestaudio', '-x', '--audio-format', 'm4a', '--audio-quality', '0', '--no-playlist', '-o', `${outBase}.%(ext)s`, '--no-warnings', '--no-progress', url];
       execFile(ytDlp, args, { windowsHide: true, timeout: 180000, maxBuffer: 8 * 1024 * 1024 }, (err) => {
         if (err) return reject(err);
-        // find produced file — prefer exact .m4a, hindari tabrakan prefix (abc vs abc-def)
-        let f = null;
-        const base = path.basename(outBase);
-        for (const name of fs.readdirSync(path.dirname(outBase))) {
-          if (name === base + '.m4a') { f = path.join(path.dirname(outBase), name); break; }
+        // find produced file — exact .m4a dulu, lalu <base>.<ext> apa pun kecuali berkas sementara.
+        // Cocok harus tepat "<base>.<ext>" agar `abc` tak mengambil `abc-def.m4a`.
+        const dir = path.dirname(outBase), base = path.basename(outBase);
+        const BAD_EXT = /\.(part|ytdl|temp|tmp)$/i;
+        let f = null, alt = null;
+        for (const name of fs.readdirSync(dir)) {
+          if (!name.startsWith(base + '.') || BAD_EXT.test(name)) continue;
+          const fp = path.join(dir, name);
+          if (name === base + '.m4a') { f = fp; break; }
+          if (!alt) alt = fp; // ambil yang pertama, bukan yang terakhir
         }
-        if (!f) {
-          for (const name of fs.readdirSync(path.dirname(outBase))) {
-            if (name.startsWith(base)) f = path.join(path.dirname(outBase), name);
-          }
-        }
-        resolve(f);
+        resolve(f || alt);
       });
     });
   }
@@ -89,15 +91,16 @@ function createDownloader({ baseDir, getStream }) {
     if (!info?.url) throw new Error('no stream url');
     const res = await fetch(info.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.body) throw new Error('no body');
     const out = `${outBase}.m4a`;
-    const ws = fs.createWriteStream(out);
-    await new Promise((resolve, reject) => {
-      res.body.pipe(ws).on('finish', resolve).on('error', () => {
-        ws.destroy();
-        fs.rmSync(out, { force: true }); // jangan biarkan file parsial tertinggal
-        reject(new Error('stream error'));
-      });
-    });
+    try {
+      // pipeline menolak bila koneksi terputus (premature close) — mencegah
+      // file parsial dianggap unduhan sukses.
+      await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(out));
+    } catch (e) {
+      try { fs.rmSync(out, { force: true }); } catch {}
+      throw new Error('stream terputus: ' + String(e?.message || e).slice(0, 120));
+    }
     return out;
   }
 
