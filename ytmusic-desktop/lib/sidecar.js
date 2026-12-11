@@ -25,8 +25,9 @@ rl.on('line', (line) => {
     process.stdout.write(JSON.stringify({ id, ok: false, error: `method tak dikenal: ${method}` }) + '\n');
     return;
   }
+  const args = Array.isArray(params) ? params : params == null ? [] : [params];
   Promise.resolve()
-    .then(() => yt[method](...(params || [])))
+    .then(() => yt[method](...args))
     .then((result) => process.stdout.write(JSON.stringify({ id, ok: true, result }) + '\n'))
     .catch((e) => process.stdout.write(JSON.stringify({ id, ok: false, error: String(e?.message || e) }) + '\n'));
 });
