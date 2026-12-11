@@ -63,6 +63,16 @@ function bindRows(list) {
   });
 }
 
+// Katalog offline lengkap: riwayat/liked/playlist + unduhan + berkas lokal.
+async function localCatalog() {
+  const base = buildLocalSongs(store);
+  const out = new Map(base.map((s) => [s.id, s]));
+  const add = (s) => { if (s && s.id && !out.has(s.id)) out.set(s.id, s); };
+  try { for (const d of await window.api.downloads()) add(d); } catch {}
+  try { for (const f of JSON.parse(localStorage.getItem('localFiles') || '[]')) add(f); } catch {}
+  return [...out.values()];
+}
+
 // Id lagu yang berasal dari playlist "kecualikan dari profil selera".
 function excludedTasteIds() {
   const s = new Set();
@@ -167,8 +177,8 @@ async function dailyMixShelves() {
 export function renderHome() {
   view.innerHTML = '<div class="boot">Memuat Beranda…</div>';
 
-  const songs = buildLocalSongs(store);
-  const renderOfflineHome = () => {
+  const renderOfflineHome = async () => {
+    const songs = await localCatalog();
     const shelves = localHomeShelves(store, songs);
     const info = catalogInfo(store, songs);
     const html = `<h1 class="page-title">Beranda (Offline)</h1>
@@ -221,23 +231,13 @@ export function renderHome() {
         bindRows(songs);
       }
     });
-  }).catch(() => {
-    // Offline / gagal jaringan → fallback katalog lokal.
-    const shelves = localHomeShelves(store);
-    const info = catalogInfo(store);
-    const html = `<h1 class="page-title">Beranda (Offline)</h1>
-      <div class="sub" style="margin:0 0 12px;padding-left:2px">Mode offline · ${info.tracks} lagu · ${info.artists} artis</div>`
-      + shelves.map((sh) => `<section class="section"><h2 class="section-title">${esc(sh.title)}</h2><div class="rows">${sh.songs.map((s, i) => songRow(s, i, sh.songs)).join('')}</div></section>`).join('')
-      + (shelves.length ? '' : '<div class="boot">Katalog lokal kosong. Putar/unduh lagu saat online untuk mengisi.</div>');
-    view.innerHTML = html;
-    for (const sh of shelves) bindRows(sh.songs);
-  });
+  }).catch(renderOfflineHome); // offline / gagal jaringan → beranda katalog lokal
 }
 
-export function openCollection(kind, id) {
+export async function openCollection(kind, id) {
   view.innerHTML = '<div class="boot">Memuat…</div>';
   if (!isOnline()) {
-    const rows = buildLocalSongs(store).slice(0, 30);
+    const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — daftar lagu dari katalog lokal.</div>`
       + (rows.length ? `<section class="section"><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
     bindRows(rows);
@@ -253,21 +253,19 @@ export function openCollection(kind, id) {
     bindRows(c.songs);
     const rb = view.querySelector('.radio-btn');
     if (rb) rb.addEventListener('click', () => { if (c.songs.length) startRadio(c.songs); });
-  }).catch(() => {
-    // Offline: coba lagu lokal yang album/playlist-nya cocok (cari via id tak tersedia,
-    // jadi tampilkan katalog lokal bila ada; jika kosong, beri pesan jelas).
-    const local = buildLocalSongs(store);
-    const rows = local.slice(0, 30);
+  }).catch(async () => {
+    // Offline: tampilkan katalog lokal lengkap (riwayat + unduhan + berkas lokal).
+    const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — tidak bisa memuat koleksi dari jaringan.</div>`
       + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
     bindRows(rows);
   });
 }
 
-export function openArtist(id) {
+export async function openArtist(id) {
   view.innerHTML = '<div class="boot">Memuat…</div>';
   if (!isOnline()) {
-    const rows = buildLocalSongs(store).slice(0, 30);
+    const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — daftar lagu dari katalog lokal.</div>`
       + (rows.length ? `<section class="section"><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
     bindRows(rows);
@@ -299,9 +297,8 @@ export function openArtist(id) {
       else { list.unshift({ id, kind: 'artist', title: a.name, subtitle: 'Artis', thumb: a.thumb }); fb.textContent = '✓ Diikuti'; toast('Mengikuti artis'); }
       saveFollowedArtists(list);
     });
-  }).catch(() => {
-    const local = buildLocalSongs(store);
-    const rows = local.slice(0, 30);
+  }).catch(async () => {
+    const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — tidak bisa memuat artis dari jaringan.</div>`
       + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
     bindRows(rows);
