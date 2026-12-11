@@ -1,6 +1,6 @@
 // ytmusic-desktop — Electron main process (thin shell).
 // YouTube Music logic lives in lib/ytmusic.js; downloads use lib/downloader.js (yt-dlp).
-const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');

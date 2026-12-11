@@ -609,6 +609,36 @@ export function renderDownloads() {
   view.innerHTML = `<h1 class="page-title">Unduhan</h1>
     <section class="section"><h2 class="section-title">Cadangan Offline</h2><div id="offRecBody"><div class="boot" style="padding:10px 0;text-align:left">Memuat rekomendasi offline…</div></div></section>
     <section class="section"><h2 class="section-title">Lagu tersimpan</h2><div id="dlBody" class="boot">Memuat…</div></section>`;
+  // Berkas lokal
+  const localKey = 'localFiles';
+  const loadLocal = () => { try { return JSON.parse(localStorage.getItem(localKey) || '[]'); } catch { return []; } };
+  const saveLocal = (a) => localStorage.setItem(localKey, JSON.stringify(a.slice(0, 200)));
+  const renderLocal = (list) => {
+    const box = document.getElementById('localList');
+    if (!box) return;
+    if (!list.length) { box.className = 'boot'; box.style.padding = '10px 0'; box.style.textAlign = 'left'; box.textContent = 'Belum ada berkas lokal.'; return; }
+    box.className = '';
+    box.style.padding = '0';
+    box.innerHTML = `<div class="rows">${list.map((f, i) => `<div class="row local-row" data-i="${i}" title="${esc(f.title)}"><span class="idx">${i + 1}</span><div class="cov" style="background:#2a2a2a">&nbsp;</div><div class="t"><div class="tt">${esc(f.title)}</div><div class="ta">${esc(f.artist || 'Lokal')}</div></div><span class="du" style="color:var(--muted)">Lokal</span></div>`).join('')}</div>`;
+    box.querySelectorAll('.local-row').forEach((el) => el.addEventListener('click', () => {
+      const f = list[Number(el.dataset.i)];
+      if (f) { window.__locals = list; playQueue(list, Number(el.dataset.i)); }
+    }));
+  };
+  const pb = document.querySelector('#pickLocal');
+  if (pb) pb.addEventListener('click', async () => {
+    try {
+      const files = await window.api.pickLocalFiles();
+      if (!files || !files.length) return;
+      const list = loadLocal();
+      for (const f of files) if (!list.some((x) => x.path === f.path)) list.push(f);
+      saveLocal(list);
+      renderLocal(list);
+      toast(`Ditambah ${files.length} berkas lokal`);
+    } catch { toast('Gagal memilih berkas'); }
+  });
+  renderLocal(loadLocal());
+
   window.removeEventListener('downloads-changed', onDownloadsChanged);
   window.addEventListener('downloads-changed', onDownloadsChanged);
   onDownloadsChanged();
