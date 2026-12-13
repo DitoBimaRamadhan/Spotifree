@@ -1,0 +1,27 @@
+appId: com.spotifree.app
+productName: Spotifree
+electronDist: node_modules/electron/dist
+icon: ui/assets/logo/spotifree-logo.png
+compression: maximum
+electronLanguages:
+  - en-US
+  - id
+# Buang sourcemap (.map) & docs dari dependency — tak dipakai saat runtime (~11MB).
+files:
+  - main.js
+  - preload.js
+  - lib/**/*
+  - ui/**/*
+  - "!**/*.map"
+  - "!**/*.md"
+  - "!**/{test,tests,__tests__,example,examples}/**"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: "Spotifree.setup.exe"
+  deleteAppDataOnUninstall: true
