@@ -5,19 +5,15 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 
-// YouTube sends ~18 KB of response headers; Electron's bundled Node caps
-// headers at 16 KB, so every fetch to youtube.com dies with
-// UND_ERR_HEADERS_OVERFLOW ("TypeError: fetch failed"). Raise the limit and
-// route global fetch through an undici agent that honours it. Must run before
-// youtubei.js creates any client.
-(function patchFetchHeaderLimit() {
+// YouTube mengirim header >16 KB (limit parser HTTP bawaan Node lama di
+// Electron). Naikkan limit header runtime-nya.
+// PENTING: jangan injeksikan Agent/dispatcher ke opsi fetch global; mencampur
+// Agent dari modul undici memicu UND_ERR_INVALID_ARG dan mematikan semua fetch
+// ("Gagal memutar semua lagu").
+(function patchHeaderLimit() {
   try {
     const http = require('node:http');
     http.maxHeaderSize = 256 * 1024;
-    const undici = require('undici');
-    const agent = new undici.Agent({ maxHeaderSize: 256 * 1024, connect: { maxHeaderSize: 256 * 1024 } });
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = (input, init = {}) => origFetch(input, { ...init, dispatcher: init.dispatcher || agent });
   } catch (e) {
     console.error('fetch header-limit patch failed:', e?.message || e);
   }
