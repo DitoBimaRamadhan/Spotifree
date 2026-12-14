@@ -10,7 +10,8 @@ function cardSection(shelf) {
   const cards = (shelf.cards || []).map((c) => {
     const img = c.thumb ? `<img class="card-img${c.kind === 'artist' ? ' round' : ''}" src="${esc(c.thumb)}" alt="" loading="lazy">` : `<div class="card-img"></div>`;
     const idAttr = c.id.replace(/^VL/, '');
-    return `<div class="card" data-kind="${c.kind}" data-id="${idAttr}" data-song='${JSON.stringify(c.song || {}).replace(/'/g, '&#39;')}' title="${esc(c.title)}">${img}<div class="card-title">${esc(c.title)}</div><div class="card-sub">${esc(c.subtitle || '')}</div><span class="card-play" aria-hidden="true"></span></div>`;
+    const songAttr = encodeURIComponent(JSON.stringify(c.song || {}));
+    return `<div class="card" data-kind="${c.kind}" data-id="${idAttr}" data-song="${songAttr}" title="${esc(c.title)}">${img}<div class="card-title">${esc(c.title)}</div><div class="card-sub">${esc(c.subtitle || '')}</div><span class="card-play" aria-hidden="true"></span></div>`;
   }).join('');
   return `<section class="section"><h2 class="section-title">${esc(shelf.title)}</h2><div class="cards">${cards}</div></section>`;
 }
@@ -24,7 +25,7 @@ function bindCards() {
       const kind = el.dataset.kind, id = el.dataset.id;
       if (kind === 'song' || kind === 'video') {
         let song;
-        try { song = JSON.parse(el.dataset.song); } catch {}
+        try { song = JSON.parse(decodeURIComponent(el.dataset.song || '')); } catch {}
         if (song && song.id) playSong(song, { force: true });
         return;
       }
@@ -35,7 +36,7 @@ function bindCards() {
     el.addEventListener('contextmenu', (e) => {
       if (!el.dataset.song) return;
       let song;
-      try { song = JSON.parse(el.dataset.song); } catch {}
+      try { song = JSON.parse(decodeURIComponent(el.dataset.song || '')); } catch {}
       if (song) window.openCtx(e, song);
     });
   });
@@ -53,14 +54,26 @@ function songRow(s, i, list) {
     <div class="du">${durLabel(s.duration)}</div>
   </div>`;
 }
-function bindRows(list) {
-  view.querySelectorAll('.row').forEach((el) => {
+function bindRows(list, root = view) {
+  if (!root) return;
+  root.querySelectorAll('.row').forEach((el) => {
     el.addEventListener('click', () => playAt(list, Number(el.dataset.i)));
     el.addEventListener('contextmenu', (e) => {
       const s = list[Number(el.dataset.i)];
       if (s) window.openCtx(e, s);
     });
   });
+}
+
+// Buat satu section elements + binding lokal (menghindari re-bind silang shelf).
+function makeSection(title) {
+  const sec = document.createElement('section');
+  sec.className = 'section';
+  const h = document.createElement('h2');
+  h.className = 'section-title';
+  h.textContent = title;
+  sec.appendChild(h);
+  return sec;
 }
 
 // Katalog offline lengkap: riwayat/liked/playlist + unduhan + berkas lokal.
@@ -181,56 +194,49 @@ export function renderHome() {
     const songs = await localCatalog();
     const shelves = localHomeShelves(store, songs);
     const info = catalogInfo(store, songs);
-    const html = `<h1 class="page-title">Beranda (Offline)</h1>
+    view.innerHTML = `<h1 class="page-title">Beranda (Offline)</h1>
       <div class="sub" style="margin:0 0 12px;padding-left:2px">Mode offline · ${info.tracks} lagu · ${info.artists} artis</div>`
-      + shelves.map((sh) => `<section class="section"><h2 class="section-title">${esc(sh.title)}</h2><div class="rows">${sh.songs.map((s, i) => songRow(s, i, sh.songs)).join('')}</div></section>`).join('')
       + (shelves.length ? '' : '<div class="boot">Katalog lokal kosong. Putar/unduh lagu saat online untuk mengisi.</div>');
-    view.innerHTML = html;
-    for (const sh of shelves) bindRows(sh.songs);
+    for (const sh of shelves) {
+      const sec = makeSection(sh.title);
+      const rows = document.createElement('div');
+      rows.className = 'rows';
+      rows.innerHTML = sh.songs.map((s, i) => songRow(s, i, sh.songs)).join('');
+      sec.appendChild(rows);
+      view.appendChild(sec);
+      bindRows(sh.songs, rows);
+    }
   };
 
   if (!isOnline()) return renderOfflineHome();
 
   window.api.home().then((shelves) => {
     const recents = homeRecents();
-    const personal = recents.length
-      ? `<section class="section"><h2 class="section-title">Lanjutkan dengarkan</h2><div class="rows">${recents.map((s, i) => songRow(s, i, recents)).join('')}</div></section>`
-      : '';
-    view.innerHTML = `<h1 class="page-title">Beranda</h1>` + personal + shelves.map(cardSection).join('');
+    view.innerHTML = `<h1 class="page-title">Beranda</h1>`;
+    if (recents.length) {
+      const sec = makeSection('Lanjutkan dengarkan');
+      const rows = document.createElement('div');
+      rows.className = 'rows';
+      rows.innerHTML = recents.map((s, i) => songRow(s, i, recents)).join('');
+      sec.appendChild(rows);
+      view.appendChild(sec);
+      bindRows(recents, rows);
+    }
+    for (const shelf of shelves) view.insertAdjacentHTML('beforeend', cardSection(shelf));
     bindCards();
-    if (recents.length) bindRows(recents);
-    daylistShelves().then((dl) => {
-      if (dl && dl.songs.length) {
-        const sec = document.createElement('div');
-        sec.innerHTML = `<section class="section"><h2 class="section-title">${esc(dl.title)}</h2><div class="rows">${dl.songs.map((x, i) => songRow(x, i, dl.songs)).join('')}</div></section>`;
-        view.insertBefore(sec, view.querySelector('.section') || null);
-        bindRows(dl.songs);
-      }
-    });
-    dailyMixShelves().then((mixes) => {
-      for (const m of mixes) {
-        const sec = document.createElement('div');
-        sec.innerHTML = `<section class="section"><h2 class="section-title">Daily Mix: ${esc(m.artist)}</h2><div class="rows">${m.songs.map((x, i) => songRow(x, i, m.songs)).join('')}</div></section>`;
-        view.appendChild(sec);
-        bindRows(m.songs);
-      }
-    });
-    forYouShelves().then((sections) => {
-      for (const s of sections) {
-        const sec = document.createElement('div');
-        sec.innerHTML = `<section class="section"><h2 class="section-title">Karena kamu dengar ${esc(s.artist)}</h2><div class="rows">${s.songs.map((x, i) => songRow(x, i, s.songs)).join('')}</div></section>`;
-        view.appendChild(sec);
-        bindRows(s.songs);
-      }
-    });
-    discoverWeekly().then((songs) => {
-      if (songs.length) {
-        const sec = document.createElement('div');
-        sec.innerHTML = `<section class="section"><h2 class="section-title">Discover Weekly</h2><div class="rows">${songs.map((x, i) => songRow(x, i, songs)).join('')}</div></section>`;
-        view.appendChild(sec);
-        bindRows(songs);
-      }
-    });
+    const addShelf = (title, songs) => {
+      const sec = makeSection(title);
+      const rows = document.createElement('div');
+      rows.className = 'rows';
+      rows.innerHTML = songs.map((x, i) => songRow(x, i, songs)).join('');
+      sec.appendChild(rows);
+      view.appendChild(sec);
+      bindRows(songs, rows);
+    };
+    daylistShelves().then((dl) => { if (dl && dl.songs.length) addShelf(dl.title, dl.songs); });
+    dailyMixShelves().then((mixes) => { for (const m of mixes) addShelf('Daily Mix: ' + m.artist, m.songs); });
+    forYouShelves().then((sections) => { for (const s of sections) addShelf('Karena kamu dengar ' + s.artist, s.songs); });
+    discoverWeekly().then((songs) => { if (songs.length) addShelf('Discover Weekly', songs); });
   }).catch(renderOfflineHome); // offline / gagal jaringan → beranda katalog lokal
 }
 
@@ -239,8 +245,8 @@ export async function openCollection(kind, id) {
   if (!isOnline()) {
     const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — daftar lagu dari katalog lokal.</div>`
-      + (rows.length ? `<section class="section"><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
-    bindRows(rows);
+      + (rows.length ? `<section class="section"><div class="rows" id="artRows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
+    bindRows(rows, view.querySelector('#artRows'));
     return;
   }
   const fn = kind === 'album' ? window.api.album : window.api.playlist;
@@ -249,16 +255,16 @@ export async function openCollection(kind, id) {
     const hero = `<div class="hero">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : '<div style="width:180px;height:180px" class="card-img"></div>'}
       <div><h1>${esc(c.title)}</h1><div class="sub">${esc(c.subtitle || '')}</div><div class="sub">${c.songs.length} lagu</div></div>
       <button class="tab radio-btn" style="background:var(--accent);color:#000;font-weight:700;align-self:center">▶ Mulai Radio</button></div>`;
-    view.innerHTML = hero + `<div class="rows">${c.songs.map((s, i) => songRow(s, i, c.songs)).join('')}</div>`;
-    bindRows(c.songs);
+    view.innerHTML = hero + `<div class="rows" id="colRows">${c.songs.map((s, i) => songRow(s, i, c.songs)).join('')}</div>`;
+    bindRows(c.songs, view.querySelector('#colRows'));
     const rb = view.querySelector('.radio-btn');
     if (rb) rb.addEventListener('click', () => { if (c.songs.length) startRadio(c.songs); });
   }).catch(async () => {
     // Offline: tampilkan katalog lokal lengkap (riwayat + unduhan + berkas lokal).
     const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — tidak bisa memuat koleksi dari jaringan.</div>`
-      + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
-    bindRows(rows);
+      + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows" id="colLocRows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
+    bindRows(rows, view.querySelector('#colLocRows'));
   });
 }
 
@@ -267,8 +273,8 @@ export async function openArtist(id) {
   if (!isOnline()) {
     const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — daftar lagu dari katalog lokal.</div>`
-      + (rows.length ? `<section class="section"><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
-    bindRows(rows);
+      + (rows.length ? `<section class="section"><div class="rows" id="artRows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '<div class="boot">Katalog kosong.</div>');
+    bindRows(rows, view.querySelector('#artRows'));
     return;
   }
   window.api.artist(id).then((a) => {
@@ -282,10 +288,10 @@ export async function openArtist(id) {
         <button class="tab radio-btn" style="background:var(--accent);color:#000;font-weight:700">▶ Mulai Radio</button>
       </div></div>`;
     let html = hero;
-    if (a.songs && a.songs.length) html += `<section class="section"><h2 class="section-title">Lagu populer</h2><div class="rows">${a.songs.map((s, i) => songRow(s, i, a.songs)).join('')}</div></section>`;
+    if (a.songs && a.songs.length) html += `<section class="section"><h2 class="section-title">Lagu populer</h2><div class="rows" id="artPopRows">${a.songs.map((s, i) => songRow(s, i, a.songs)).join('')}</div></section>`;
     html += (a.shelves || []).map(cardSection).join('');
     view.innerHTML = html;
-    bindRows(a.songs || []);
+    bindRows(a.songs || [], view.querySelector('#artPopRows'));
     bindCards();
     const rb = view.querySelector('.radio-btn');
     if (rb) rb.addEventListener('click', () => { if (a.songs && a.songs.length) startRadio(a.songs); });
@@ -300,8 +306,8 @@ export async function openArtist(id) {
   }).catch(async () => {
     const rows = (await localCatalog()).slice(0, 30);
     view.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — tidak bisa memuat artis dari jaringan.</div>`
-      + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
-    bindRows(rows);
+      + (rows.length ? `<section class="section"><h2 class="section-title">Dari katalog lokal</h2><div class="rows" id="artLocRows">${rows.map((s, i) => songRow(s, i, rows)).join('')}</div></section>` : '');
+    bindRows(rows, view.querySelector('#artLocRows'));
   });
 }
 
@@ -496,7 +502,7 @@ export function renderLibrary() {
         : '<div class="boot">Kosong.</div>';
     }
     body.innerHTML = html;
-    bindRows(fLiked);
+    bindRows(fLiked, body);
     bindCards();
     view.querySelectorAll('.pl-card').forEach((el) => el.addEventListener('click', () => {
       if (el.dataset.liked) {
@@ -600,7 +606,8 @@ function dlRow(e, i, list, ready) {
     <span class="idx">${i + 1}</span><span class="row-play" aria-hidden="true"></span>
     ${e.thumb ? `<img class="cov" src="${esc(e.thumb)}" alt="" loading="lazy">` : '<div class="cov"></div>'}
     <div class="t"><div class="tt">${esc(e.title)}</div><div class="ta">${esc(e.artist || '')}</div></div>
-    <div class="al">${ready ? '⬇ Siap offline' : 'Tersimpan'}</div>
+    <div class="al">${ready ? '<span class="badge-ready">Siap offline</span>' : 'Tersimpan'}</div>
+    ${!ready ? `<button class="dl-offline-btn" data-i="${i}" title="Siapkan offline">⬇</button>` : ''}
     <div class="du">${durLabel(e.duration)}</div>
   </div>`;
 }
@@ -780,8 +787,8 @@ async function runSearch(query, kind) {
     if (!body) return;
     const local = searchLocal(query, buildLocalSongs(store));
     body.innerHTML = `<div class="boot" style="padding:8px 2px;text-align:left;color:var(--muted)">Mode offline — hasil dari katalog lokal</div>`
-      + (local.length ? `<div class="rows">${local.map((s, i) => songRow(s, i, local)).join('')}</div>` : '<div class="boot">Tidak ditemukan di katalog lokal.</div>');
-    bindRows(local);
+      + (local.length ? `<div class="rows" id="offSearchRows">${local.map((s, i) => songRow(s, i, local)).join('')}</div>` : '<div class="boot">Tidak ditemukan di katalog lokal.</div>');
+    bindRows(local, body);
     return;
   }
   const body = document.querySelector('#searchBody');
