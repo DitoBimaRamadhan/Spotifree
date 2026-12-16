@@ -16,8 +16,8 @@ function cardSection(shelf) {
   return `<section class="section"><h2 class="section-title">${esc(shelf.title)}</h2><div class="cards">${cards}</div></section>`;
 }
 
-function bindCards() {
-  view.querySelectorAll('.card').forEach((el) => {
+function bindCards(root = view) {
+  root.querySelectorAll('.card').forEach((el) => {
     el.addEventListener('click', () => {
       if (el.dataset.search) {
         return runSearch(el.dataset.search, el.dataset.kind === 'artist' ? 'artist' : 'album');

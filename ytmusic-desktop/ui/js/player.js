@@ -32,12 +32,19 @@ export const store = {
   xfade: Number(localStorage.getItem('xfade') || 0),
   autoplay: localStorage.getItem('autoplay') !== '0',
   dj: false,               // AI DJ / kurasi berkelanjutan
+  eq: { bass: 0, mid: 0, treble: 0, enabled: false }, // 3-band EQ: bass/mid/treble (+/- 24 dB)
   loading: false,
 };
 
 export function persistLiked() { localStorage.setItem('liked', JSON.stringify([...store.liked])); }
 export function persistQueue() {
   try { localStorage.setItem('queue', JSON.stringify({ queue: store.queue.slice(0, 200), index: store.index })); } catch {}
+}
+export function persistEQ() {
+  try { localStorage.setItem('eq', JSON.stringify(store.eq)); } catch {}
+}
+export function loadEQ() {
+  try { const raw = localStorage.getItem('eq'); if (raw) store.eq = { ...store.eq, ...JSON.parse(raw) }; } catch {}
 }
 export function pushHistory(s) {
   if (!s) return;
