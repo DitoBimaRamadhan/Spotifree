@@ -26,7 +26,12 @@ window.goRoute = (r) => go(r);
 const navStack = [];
 const backBtn = document.getElementById('tbBack');
 function updateBack() { if (backBtn) backBtn.classList.toggle('active', navStack.length > 1); }
-window.__navPush = (label, restore) => { navStack.push({ label, restore }); updateBack(); };
+window.__navPush = (label, restore) => {
+  // Dedupe: jangan tumpuk entri identik beruntun (klik berulang / halaman sama).
+  if (navStack.length && navStack[navStack.length - 1].label === label) return;
+  navStack.push({ label, restore });
+  updateBack();
+};
 window.backNav = () => {
   if (navStack.length <= 1) return;
   navStack.pop();

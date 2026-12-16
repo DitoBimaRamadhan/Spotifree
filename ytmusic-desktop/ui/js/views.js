@@ -187,11 +187,20 @@ async function dailyMixShelves() {
   return shelves.filter(([, s]) => s.length >= 2).map(([artist, songs]) => ({ artist, songs }));
 }
 
+let homeRenderSeq = 0;
+// Dipanggil oleh setiap render halaman lain → membatalkan callback Beranda yang
+// masih berjalan (mencegah shelf Beranda nyasar ke halaman lain / race render).
+function leaveHome() { homeRenderSeq++; }
+window.__leaveHome = leaveHome;
+
 export function renderHome() {
+  const token = ++homeRenderSeq;
+  const alive = () => token === homeRenderSeq;
   view.innerHTML = '<div class="boot">Memuat Beranda…</div>';
 
   const renderOfflineHome = async () => {
     const songs = await localCatalog();
+    if (!alive()) return;
     const shelves = localHomeShelves(store, songs);
     const info = catalogInfo(store, songs);
     view.innerHTML = `<h1 class="page-title">Beranda (Offline)</h1>
@@ -211,6 +220,7 @@ export function renderHome() {
   if (!isOnline()) return renderOfflineHome();
 
   window.api.home().then((shelves) => {
+    if (!alive()) return;
     const recents = homeRecents();
     view.innerHTML = `<h1 class="page-title">Beranda</h1>`;
     if (recents.length) {
@@ -225,6 +235,7 @@ export function renderHome() {
     for (const shelf of shelves) view.insertAdjacentHTML('beforeend', cardSection(shelf));
     bindCards();
     const addShelf = (title, songs) => {
+      if (!alive()) return;
       const sec = makeSection(title);
       const rows = document.createElement('div');
       rows.className = 'rows';
@@ -237,10 +248,11 @@ export function renderHome() {
     dailyMixShelves().then((mixes) => { for (const m of mixes) addShelf('Daily Mix: ' + m.artist, m.songs); });
     forYouShelves().then((sections) => { for (const s of sections) addShelf('Karena kamu dengar ' + s.artist, s.songs); });
     discoverWeekly().then((songs) => { if (songs.length) addShelf('Discover Weekly', songs); });
-  }).catch(renderOfflineHome); // offline / gagal jaringan → beranda katalog lokal
+  }).catch(() => { if (alive()) renderOfflineHome(); }); // offline / gagal jaringan → beranda katalog lokal
 }
 
 export async function openCollection(kind, id) {
+  leaveHome();
   view.innerHTML = '<div class="boot">Memuat…</div>';
   if (!isOnline()) {
     const rows = (await localCatalog()).slice(0, 30);
@@ -269,6 +281,7 @@ export async function openCollection(kind, id) {
 }
 
 export async function openArtist(id) {
+  leaveHome();
   view.innerHTML = '<div class="boot">Memuat…</div>';
   if (!isOnline()) {
     const rows = (await localCatalog()).slice(0, 30);
@@ -439,6 +452,7 @@ function cardFromLike(c) {
 }
 
 export function renderLibrary() {
+  leaveHome();
   const pls = loadPlaylists().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const likedSongs = buildLiked();
   const artists = buildArtists(likedSongs).concat(loadFollowedArtists());
@@ -632,6 +646,7 @@ function onDownloadsChanged() {
 
 // Wrapped — ringkasan setahun (dari riwayat putar sesi lokal).
 export function renderWrapped() {
+  leaveHome();
   const hist = store.history || [];
   const year = new Date().getFullYear();
   if (!hist.length) {
@@ -665,6 +680,7 @@ export function renderWrapped() {
 }
 
 export function renderDownloads() {
+  leaveHome();
   view.innerHTML = `<h1 class="page-title">Unduhan</h1>
     <section class="section"><h2 class="section-title">Cadangan Offline</h2><div id="offRecBody"><div class="boot" style="padding:10px 0;text-align:left">Memuat rekomendasi offline…</div></div></section>
     <section class="section"><h2 class="section-title">Lagu tersimpan</h2><div id="dlBody" class="boot">Memuat…</div></section>`;
@@ -727,6 +743,7 @@ export function renderDownloads() {
 
 // --- search ---
 export function renderSearch() {
+  leaveHome();
   view.innerHTML = `<div class="searchbar"><input id="q" type="text" placeholder="Cari lagu, album, artis…" autocomplete="off"><div class="suggest" id="suggest" hidden></div></div>
     <div id="searchBody"></div>`;
   const q = view.querySelector('#q'), sg = view.querySelector('#suggest'), body = view.querySelector('#searchBody');
